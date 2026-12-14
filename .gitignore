@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Build & logs
+dist/
+build/
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
