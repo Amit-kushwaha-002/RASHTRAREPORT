@@ -43,10 +43,10 @@ export function Footer() {
   };
 
   return (
-    <footer className="bg-ink text-paper border-t border-white/10 mt-16 pb-20 lg:pb-8">
+    <footer className="bg-[#0F1E33] text-paper border-t border-white/10 mt-16 pb-20 lg:pb-8">
       <div className="max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
         <div className="lg:col-span-4 space-y-4">
-          <Wordmark inverted />
+          <Wordmark inverted showSubline />
           <p className="text-sm text-white/70 leading-relaxed max-w-sm">
             A modern digital news and journalism platform delivering verified national reports,
             data-driven stories, and real-time updates across India.
