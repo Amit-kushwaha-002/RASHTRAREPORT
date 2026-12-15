@@ -6,7 +6,7 @@ A modern digital news and journalism platform delivering verified national repor
 
 ---
 
-## Architecture & Tech Stack
+## Architecture & Tech Stack    
 
 - **Frontend (`client/`):** React 18, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Framer Motion, Lucide Icons, React Hook Form + Zod, `i18next` (English & Hindi), Leaflet, DOMPurify.
 - **Backend (`server/`):** Node.js, Express.js, MongoDB + Mongoose, JWT via `HttpOnly` cookies, double-submit CSRF protection, `bcryptjs`, Helmet, CORS, Express Rate Limit, Zod validation, `sanitize-html`, Cloudinary (with local `/uploads` fallback), Google Gemini API (with grounded MongoDB retrieval fallback).
