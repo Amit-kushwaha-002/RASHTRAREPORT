@@ -1,0 +1,33 @@
+import { useState } from 'react';
+import { resolveArticleImage } from '@/utils/format';
+
+interface EditorialImageProps {
+  src?: string;
+  alt: string;
+  categorySlug?: string;
+  className?: string;
+  loading?: 'lazy' | 'eager';
+}
+
+export function EditorialImage({
+  src,
+  alt,
+  categorySlug = 'india',
+  className = '',
+  loading = 'lazy',
+}: EditorialImageProps) {
+  const fallback = `/editorial/${categorySlug}.svg`;
+  const [imgSrc, setImgSrc] = useState(() => resolveArticleImage(src, categorySlug));
+
+  return (
+    <img
+      src={imgSrc}
+      alt={alt}
+      loading={loading}
+      onError={() => {
+        if (imgSrc !== fallback) setImgSrc(fallback);
+      }}
+      className={className}
+    />
+  );
+}

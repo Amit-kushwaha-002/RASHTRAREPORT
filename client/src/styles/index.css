@@ -1,0 +1,122 @@
+@import './tokens.css';
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: var(--rr-bg);
+    color: var(--rr-text);
+    font-family: var(--rr-font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html[lang='hi'] body {
+    font-family: var(--rr-font-devanagari);
+    line-height: 1.72;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--rr-bg);
+    color: var(--rr-text);
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: #C42026;
+    color: #FFFFFF;
+  }
+
+  :focus-visible {
+    outline: 2px solid #C42026;
+    outline-offset: 2px;
+  }
+}
+
+.editorial-prose {
+  font-family: var(--rr-font-serif);
+  line-height: 1.78;
+}
+
+html[lang='hi'] .editorial-prose {
+  font-family: var(--rr-font-devanagari);
+  line-height: 1.85;
+}
+
+.editorial-prose p {
+  margin-bottom: 1.25em;
+}
+
+.editorial-prose h2 {
+  font-family: var(--rr-font-serif);
+  font-size: 1.55em;
+  font-weight: 700;
+  margin-top: 1.8em;
+  margin-bottom: 0.65em;
+  line-height: 1.25;
+}
+
+.editorial-prose h3 {
+  font-family: var(--rr-font-brand);
+  font-size: 1.2em;
+  font-weight: 600;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.editorial-prose blockquote {
+  border-left: 3px solid #C42026;
+  padding-left: 1.1rem;
+  margin: 1.5rem 0;
+  font-style: italic;
+  color: var(--rr-text-muted);
+}
+
+.editorial-prose ul,
+.editorial-prose ol {
+  margin: 1rem 0 1.25rem 1.5rem;
+}
+
+.editorial-prose ul {
+  list-style-type: disc;
+}
+
+.editorial-prose ol {
+  list-style-type: decimal;
+}
+
+/* Shorts vertical scroll snap */
+.shorts-snap-container {
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.shorts-snap-container::-webkit-scrollbar {
+  display: none;
+}
+
+.shorts-snap-item {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
