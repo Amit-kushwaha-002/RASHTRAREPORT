@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280" width="720" height="1280">
+  <defs>
+    <linearGradient id="gs-sports" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#171717"/>
+      <stop offset="100%" stop-color="#070708"/>
+    </linearGradient>
+    <pattern id="grids-sports" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="720" height="1280" fill="url(#gs-sports)"/>
+  <rect width="720" height="1280" fill="url(#grids-sports)"/>
+  <circle cx="439" cy="401" r="240" fill="#C42026" fill-opacity="0.18"/>
+  <circle cx="439" cy="401" r="160" fill="none" stroke="#D4B578" stroke-opacity="0.4" stroke-width="1.5"/>
+  <path d="M 40 699 C 240 561, 460 779, 680 541" fill="none" stroke="#C42026" stroke-width="2.5" stroke-opacity="0.65"/>
+  <path d="M 40 749 C 260 621, 480 819, 680 611" fill="none" stroke="#D4B578" stroke-width="1.5" stroke-opacity="0.4"/>
+  <text x="48" y="96" fill="rgba(247,247,245,0.45)" font-family="system-ui, sans-serif" font-size="13" letter-spacing="4">ATHLETICS</text>
+</svg>

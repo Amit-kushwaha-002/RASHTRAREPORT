@@ -12,7 +12,10 @@ __pycache__/
 # Build & logs
 dist/
 build/
+coverage/
 *.log
+server/uploads/*
+!server/uploads/.gitkeep
 
 # OS & editor files
 .DS_Store

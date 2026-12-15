@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280" width="720" height="1280">
+  <defs>
+    <linearGradient id="gs-business" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#11161B"/>
+      <stop offset="100%" stop-color="#070708"/>
+    </linearGradient>
+    <pattern id="grids-business" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="720" height="1280" fill="url(#gs-business)"/>
+  <rect width="720" height="1280" fill="url(#grids-business)"/>
+  <circle cx="385" cy="455" r="240" fill="#D4B578" fill-opacity="0.18"/>
+  <circle cx="385" cy="455" r="160" fill="none" stroke="#9CA3AF" stroke-opacity="0.4" stroke-width="1.5"/>
+  <path d="M 40 645 C 240 615, 460 725, 680 595" fill="none" stroke="#D4B578" stroke-width="2.5" stroke-opacity="0.65"/>
+  <path d="M 40 695 C 260 675, 480 765, 680 665" fill="none" stroke="#9CA3AF" stroke-width="1.5" stroke-opacity="0.4"/>
+  <text x="48" y="96" fill="rgba(247,247,245,0.45)" font-family="system-ui, sans-serif" font-size="13" letter-spacing="4">MARKETS & ECONOMY</text>
+</svg>
