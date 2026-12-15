@@ -85,5 +85,7 @@ npm test
 - **SPA Routing:** Configured in `client/vercel.json`
 - **Required env vars:** `VITE_API_URL=https://your-backend-domain/api`, `VITE_SITE_URL=https://your-frontend.vercel.app`
 
+For full step-by-step instructions, environment tables, and the pre-launch security checklist, see [DEPLOYMENT.md](./DEPLOYMENT.md).
+
 ### SPA SEO Note
 Client-side `SeoHead` dynamically updates page `<title>`, `<meta name="description">`, Open Graph tags, canonical URLs, and `NewsArticle` / `BreadcrumbList` JSON-LD. A dynamic `GET /sitemap.xml` and `robots.txt` are included. Social crawlers that do not execute JavaScript would require an edge prerendering proxy or SSR layer for per-article Open Graph tags on initial HTML fetch.
