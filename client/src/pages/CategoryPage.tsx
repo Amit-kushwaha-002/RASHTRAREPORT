@@ -44,7 +44,7 @@ export function CategoryPage() {
 
       <header className="border-b-2 border-[var(--rr-border-strong)] pb-5 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="text-xs font-brand uppercase tracking-[0.18em] text-crimson font-semibold">
+          <span className="text-xs font-brand uppercase tracking-[0.18em] text-[#1970D8] font-semibold">
             {t('footer.categories')}
           </span>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold capitalize mt-1">{title}</h1>
@@ -55,15 +55,17 @@ export function CategoryPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4 text-xs font-brand">
           <button
             type="button"
             onClick={() => {
               setSort('latest');
               setPage(1);
             }}
-            className={`px-3 py-1.5 text-xs font-brand border ${
-              sort === 'latest' ? 'bg-ink text-white border-ink dark:bg-crimson dark:border-crimson' : 'border-[var(--rr-border)]'
+            className={`pb-1 border-b-2 transition-colors ${
+              sort === 'latest'
+                ? 'border-[#1970D8] text-[var(--rr-text)] font-bold'
+                : 'border-transparent text-[var(--rr-text-muted)]'
             }`}
           >
             {t('filters.latest')}
@@ -74,8 +76,10 @@ export function CategoryPage() {
               setSort('trending');
               setPage(1);
             }}
-            className={`px-3 py-1.5 text-xs font-brand border ${
-              sort === 'trending' ? 'bg-ink text-white border-ink dark:bg-crimson dark:border-crimson' : 'border-[var(--rr-border)]'
+            className={`pb-1 border-b-2 transition-colors ${
+              sort === 'trending'
+                ? 'border-[#1970D8] text-[var(--rr-text)] font-bold'
+                : 'border-transparent text-[var(--rr-text-muted)]'
             }`}
           >
             {t('filters.trending')}

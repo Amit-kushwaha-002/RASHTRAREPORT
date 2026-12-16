@@ -240,7 +240,7 @@ export function ArticlePage() {
       {/* Reading Progress Bar */}
       <div className="fixed top-0 left-0 right-0 h-1 z-50 bg-transparent pointer-events-none">
         <div
-          className="h-full bg-crimson transition-[width] duration-100"
+          className="h-full bg-[#1970D8] transition-[width] duration-100"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>
@@ -248,8 +248,8 @@ export function ArticlePage() {
       <article className={`pb-16 ${focusMode ? 'max-w-3xl' : 'max-w-7xl'} mx-auto px-4 pt-6 sm:pt-10`}>
         {/* Cinematic Feature Banner when isCinematic */}
         {article.isCinematic && !focusMode && (
-          <div className="mb-8 bg-ink text-white border border-white/10 p-6 sm:p-10">
-            <span className="text-xs font-brand uppercase tracking-[0.22em] text-gold font-semibold">
+          <div className="mb-8 bg-[#0F1E33] text-white border border-white/10 p-6 sm:p-10">
+            <span className="text-xs font-brand uppercase tracking-[0.22em] text-[#64A8E8] font-semibold">
               Special Scroll Feature • {getCategoryLabel(article.category, lang)}
             </span>
             <h1 className="font-serif text-3xl sm:text-5xl font-bold leading-[1.1] mt-3">
@@ -270,7 +270,7 @@ export function ArticlePage() {
                 <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-wider mb-3">
                   <Link
                     to={`/category/${article.category?.slug || 'india'}`}
-                    className="px-2.5 py-0.5 bg-crimson text-white font-brand font-semibold"
+                    className="px-2.5 py-0.5 bg-[#0F1E33] text-white font-brand font-semibold"
                   >
                     {getCategoryLabel(article.category, lang)}
                   </Link>

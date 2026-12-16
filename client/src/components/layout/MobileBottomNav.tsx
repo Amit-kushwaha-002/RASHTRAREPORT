@@ -47,15 +47,15 @@ export function MobileBottomNav() {
           {({ isActive }) => (
             <>
               <span
-                className={`w-12 h-12 flex items-center justify-center border-2 border-[var(--rr-surface)] shadow-md transition-transform ${
-                  isActive ? 'bg-ink text-white scale-105' : 'bg-crimson text-white'
+                className={`w-12 h-12 rounded-xl flex items-center justify-center border-2 border-[var(--rr-surface)] shadow-md transition-transform ${
+                  isActive ? 'bg-[#0F1E33] text-white scale-105' : 'bg-[#1970D8] text-white'
                 }`}
               >
                 <Zap className="w-5 h-5" />
               </span>
               <span
                 className={`text-[11px] mt-0.5 font-semibold ${
-                  isActive ? 'text-crimson' : 'text-[var(--rr-text)]'
+                  isActive ? 'text-[#1970D8]' : 'text-[var(--rr-text)]'
                 }`}
               >
                 Shorts
