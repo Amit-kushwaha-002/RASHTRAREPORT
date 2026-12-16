@@ -6,14 +6,13 @@ import {
   MapPin,
   Menu,
   Moon,
-  Radio,
   Search,
+  Shield,
   Sparkles,
   Sun,
   User as UserIcon,
   X,
   Zap,
-  Shield,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
@@ -21,21 +20,18 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { Wordmark } from './Wordmark';
 import { SearchOverlay } from './SearchOverlay';
 
-const PRIMARY_LINKS = [
+const SECTION_BAR_LINKS = [
   { slug: 'india', key: 'nav.india' },
   { slug: 'world', key: 'nav.world' },
   { slug: 'politics', key: 'nav.politics' },
   { slug: 'madhya-pradesh', key: 'nav.madhyaPradesh' },
   { slug: 'business', key: 'nav.business' },
   { slug: 'technology', key: 'nav.technology' },
-  { slug: 'opinion', key: 'nav.opinion' },
-];
-
-const MORE_LINKS = [
+  { slug: 'health', key: 'nav.health' },
+  { slug: 'science', key: 'nav.science' },
   { slug: 'sports', key: 'nav.sports' },
   { slug: 'entertainment', key: 'nav.entertainment' },
-  { slug: 'science', key: 'nav.science' },
-  { slug: 'health', key: 'nav.health' },
+  { slug: 'opinion', key: 'nav.opinion' },
 ];
 
 export function Header() {
@@ -60,114 +56,125 @@ export function Header() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-[var(--rr-surface)] border-b border-[var(--rr-border)]">
-        {/* Desktop Utility Bar */}
-        <div className="hidden lg:block border-b border-[var(--rr-border)] bg-[var(--rr-bg)]">
-          <div className="max-w-7xl mx-auto px-4 h-9 flex items-center justify-between text-xs text-[var(--rr-text-muted)]">
-            <div className="flex items-center gap-4">
-              <time dateTime={new Date().toISOString().split('T')[0]} className="font-medium">
-                {todayFormatted}
-              </time>
-              <span className="h-3 w-px bg-[var(--rr-border)]" />
-              <Link
-                to="/explore/map"
-                className="inline-flex items-center gap-1 hover:text-crimson transition-colors"
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                {t('nav.map')}
-              </Link>
-              <Link
-                to="/ask"
-                className="inline-flex items-center gap-1 hover:text-crimson transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-gold" />
-                {t('home.askAiTitle')}
-              </Link>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={toggleLanguage}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 border border-[var(--rr-border)] hover:border-crimson text-[var(--rr-text)] font-medium"
-                aria-label="Switch language"
-              >
-                <Globe className="w-3 h-3" />
-                {i18n.language === 'hi' ? 'EN / हिं' : 'EN / हिं'}
-                <span className="text-crimson font-semibold uppercase">{i18n.language}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="p-1 hover:text-crimson text-[var(--rr-text)]"
-                aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              >
-                {resolvedTheme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              </button>
-
-              {isStaff && (
-                <Link
-                  to="/admin"
-                  className="inline-flex items-center gap-1 text-crimson font-semibold hover:underline"
-                >
-                  <Shield className="w-3.5 h-3.5" />
-                  {t('nav.admin')}
-                </Link>
-              )}
-
-              {user ? (
-                <Link
-                  to="/profile"
-                  className="inline-flex items-center gap-1.5 text-[var(--rr-text)] font-medium hover:text-crimson"
-                >
-                  <UserIcon className="w-3.5 h-3.5" />
-                  {user.name.split(' ')[0]}
-                </Link>
-              ) : (
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-1 text-[var(--rr-text)] font-medium hover:text-crimson"
-                >
-                  <UserIcon className="w-3.5 h-3.5" />
-                  {t('nav.signIn')}
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Main Header Row */}
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        {/* Top Masthead Bar */}
+        <div className="max-w-7xl mx-auto px-4 h-14 sm:h-16 grid grid-cols-3 items-center gap-2">
+          {/* Left: Menu + Search + Date */}
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-2 text-[var(--rr-text)] hover:text-crimson"
+              className="lg:hidden p-1.5 -ml-1.5 text-[var(--rr-text)] hover:text-[#1970D8]"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <Wordmark compact={false} />
+
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 text-xs font-medium text-[var(--rr-text)] hover:bg-[var(--rr-surface-muted)] transition-colors"
+              aria-label={t('nav.search')}
+            >
+              <Search className="w-4 h-4" />
+              <span className="hidden md:inline">{t('nav.search')}</span>
+            </button>
+
+            <time
+              dateTime={new Date().toISOString().split('T')[0]}
+              className="hidden xl:inline text-xs text-[var(--rr-text-muted)] pl-2 border-l border-[var(--rr-border)]"
+            >
+              {todayFormatted}
+            </time>
           </div>
 
-          {/* Desktop Navigation Links */}
-          <nav aria-label="Primary sections" className="hidden lg:flex items-center gap-5 text-[13px] font-medium">
+          {/* Center: Centered Broadsheet Logo */}
+          <div className="flex justify-center">
+            <Wordmark compact />
+          </div>
+
+          {/* Right: Language, Theme, Auth, Shorts */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium border border-[var(--rr-border)] hover:border-[var(--rr-border-strong)]"
+              aria-label="Switch language"
+            >
+              <Globe className="w-3.5 h-3.5 hidden sm:inline" />
+              <span>{i18n.language === 'hi' ? 'EN' : 'हिं'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="p-1.5 text-[var(--rr-text)] hover:bg-[var(--rr-surface-muted)]"
+              aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {resolvedTheme === 'dark' ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+
+            {isStaff && (
+              <Link
+                to="/admin"
+                className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#1970D8] hover:underline"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                {t('nav.admin')}
+              </Link>
+            )}
+
+            {user ? (
+              <Link
+                to="/profile"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[var(--rr-text)] hover:underline"
+              >
+                <UserIcon className="w-3.5 h-3.5" />
+                {user.name.split(' ')[0]}
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 bg-[var(--rr-text)] text-[var(--rr-bg)] text-xs font-semibold hover:opacity-90 transition-opacity"
+              >
+                {t('nav.signIn')}
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Centered Single-Row Editorial Section Bar (Desktop) */}
+        <nav
+          aria-label="Primary sections"
+          className="hidden lg:block border-t border-[var(--rr-border)] bg-[var(--rr-surface)]"
+        >
+          <div className="max-w-7xl mx-auto px-4 flex items-center justify-center gap-5 text-[13px]">
             <NavLink
               to="/"
               end
               className={({ isActive }) =>
-                `hover:text-crimson transition-colors ${isActive ? 'text-crimson font-semibold' : ''}`
+                `py-2.5 border-b-2 transition-colors whitespace-nowrap ${
+                  isActive
+                    ? 'border-[var(--rr-border-strong)] font-semibold text-[var(--rr-text)]'
+                    : 'border-transparent text-[var(--rr-text-muted)] hover:text-[var(--rr-text)]'
+                }`
               }
             >
-              {t('nav.discover')}
+              {t('nav.home')}
             </NavLink>
-            {PRIMARY_LINKS.map((item) => (
+
+            {SECTION_BAR_LINKS.slice(0, 7).map((item) => (
               <NavLink
                 key={item.slug}
                 to={`/category/${item.slug}`}
                 className={({ isActive }) =>
-                  `whitespace-nowrap hover:text-crimson transition-colors ${
-                    isActive ? 'text-crimson font-semibold' : ''
+                  `py-2.5 border-b-2 transition-colors whitespace-nowrap ${
+                    isActive
+                      ? 'border-[var(--rr-border-strong)] font-semibold text-[var(--rr-text)]'
+                      : 'border-transparent text-[var(--rr-text-muted)] hover:text-[var(--rr-text)]'
                   }`
                 }
               >
@@ -175,26 +182,26 @@ export function Header() {
               </NavLink>
             ))}
 
-            {/* More Sections Dropdown */}
+            {/* More Dropdown */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setMoreOpen((p) => !p)}
                 onBlur={() => setTimeout(() => setMoreOpen(false), 180)}
-                className="inline-flex items-center gap-1 hover:text-crimson transition-colors"
+                className="py-2.5 border-b-2 border-transparent inline-flex items-center gap-1 text-[var(--rr-text-muted)] hover:text-[var(--rr-text)]"
                 aria-expanded={moreOpen}
               >
                 {t('nav.more')}
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
               {moreOpen && (
-                <div className="absolute right-0 top-full mt-2 w-48 bg-[var(--rr-surface)] border border-[var(--rr-border-strong)] py-1.5 shadow-sm z-50">
-                  {MORE_LINKS.map((item) => (
+                <div className="absolute left-0 top-full w-48 bg-[var(--rr-surface)] border border-[var(--rr-border)] py-1.5 shadow-sm z-50">
+                  {SECTION_BAR_LINKS.slice(7).map((item) => (
                     <Link
                       key={item.slug}
                       to={`/category/${item.slug}`}
                       onClick={() => setMoreOpen(false)}
-                      className="block px-4 py-2 text-sm hover:bg-[var(--rr-surface-muted)] hover:text-crimson"
+                      className="block px-4 py-2 text-sm hover:bg-[var(--rr-surface-muted)]"
                     >
                       {t(item.key)}
                     </Link>
@@ -210,60 +217,58 @@ export function Header() {
                 </div>
               )}
             </div>
-          </nav>
 
-          {/* Right Actions */}
-          <div className="flex items-center gap-2">
-            <Link
+            <span className="h-4 w-px bg-[var(--rr-border)]" aria-hidden="true" />
+
+            <NavLink
               to="/shorts"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-crimson text-white text-xs font-brand font-semibold tracking-wide hover:bg-crimson-dark transition-colors"
+              className={({ isActive }) =>
+                `py-2.5 border-b-2 inline-flex items-center gap-1 whitespace-nowrap ${
+                  isActive
+                    ? 'border-[#1970D8] text-[#1970D8] font-semibold'
+                    : 'border-transparent text-[var(--rr-text)] hover:text-[#1970D8] font-medium'
+                }`
+              }
             >
-              <Zap className="w-3.5 h-3.5" />
+              <Zap className="w-3.5 h-3.5 text-[#1970D8]" />
               {t('nav.shorts')}
-            </Link>
-            <Link
+            </NavLink>
+
+            <NavLink
+              to="/explore/map"
+              className={({ isActive }) =>
+                `py-2.5 border-b-2 inline-flex items-center gap-1 whitespace-nowrap ${
+                  isActive
+                    ? 'border-[var(--rr-border-strong)] font-semibold text-[var(--rr-text)]'
+                    : 'border-transparent text-[var(--rr-text-muted)] hover:text-[var(--rr-text)]'
+                }`
+              }
+            >
+              {t('nav.map')}
+            </NavLink>
+
+            <NavLink
               to="/ask"
-              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-[var(--rr-border)] hover:border-crimson text-xs font-medium"
+              className={({ isActive }) =>
+                `py-2.5 border-b-2 inline-flex items-center gap-1.5 whitespace-nowrap ${
+                  isActive
+                    ? 'border-crimson font-semibold text-crimson'
+                    : 'border-transparent text-[var(--rr-text)] hover:text-crimson font-medium'
+                }`
+              }
             >
-              <Radio className="w-3.5 h-3.5 text-crimson" />
+              <span className="w-1.5 h-1.5 rounded-full bg-crimson" aria-hidden="true" />
               {t('nav.live')}
-            </Link>
-
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="lg:hidden px-2 py-1 text-xs font-semibold border border-[var(--rr-border)]"
-              aria-label="Toggle language"
-            >
-              {i18n.language === 'hi' ? 'EN' : 'हिं'}
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="lg:hidden p-2 text-[var(--rr-text)]"
-              aria-label="Toggle theme"
-            >
-              {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="p-2 border border-[var(--rr-border)] hover:border-crimson text-[var(--rr-text)] transition-colors"
-              aria-label={t('nav.search')}
-            >
-              <Search className="w-4 h-4" />
-            </button>
+            </NavLink>
           </div>
-        </div>
+        </nav>
       </header>
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-ink/70"
+            className="fixed inset-0 bg-ink/60"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
@@ -284,20 +289,20 @@ export function Header() {
                 </button>
               </div>
 
-              <div className="mt-4 space-y-1">
+              <div className="mt-4 space-y-0.5">
                 <Link
                   to="/"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="block py-2 px-2 font-medium hover:text-crimson"
+                  className="block py-2 px-2 font-semibold hover:text-[#1970D8]"
                 >
-                  {t('nav.discover')}
+                  {t('nav.home')}
                 </Link>
-                {[...PRIMARY_LINKS, ...MORE_LINKS].map((item) => (
+                {SECTION_BAR_LINKS.map((item) => (
                   <Link
                     key={item.slug}
                     to={`/category/${item.slug}`}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block py-2 px-2 text-sm hover:bg-[var(--rr-surface-muted)] hover:text-crimson"
+                    className="block py-2 px-2 text-sm hover:bg-[var(--rr-surface-muted)]"
                   >
                     {t(item.key)}
                   </Link>
@@ -306,9 +311,17 @@ export function Header() {
 
               <div className="mt-4 pt-4 border-t border-[var(--rr-border)] space-y-2">
                 <Link
+                  to="/shorts"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 py-2 px-2 text-sm font-semibold text-[#1970D8]"
+                >
+                  <Zap className="w-4 h-4" />
+                  {t('nav.shorts')}
+                </Link>
+                <Link
                   to="/explore/map"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2 py-2 px-2 text-sm font-medium hover:text-crimson"
+                  className="flex items-center gap-2 py-2 px-2 text-sm font-medium"
                 >
                   <MapPin className="w-4 h-4 text-crimson" />
                   {t('nav.map')}
@@ -316,9 +329,9 @@ export function Header() {
                 <Link
                   to="/ask"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2 py-2 px-2 text-sm font-medium hover:text-crimson"
+                  className="flex items-center gap-2 py-2 px-2 text-sm font-medium"
                 >
-                  <Sparkles className="w-4 h-4 text-gold" />
+                  <Sparkles className="w-4 h-4 text-[#1970D8]" />
                   {t('home.askAiTitle')}
                 </Link>
                 {isStaff && (

@@ -40,12 +40,12 @@ export function AskAiWidget() {
 
   return (
     <section className="max-w-7xl mx-auto px-4 py-10">
-      <div className="border border-[var(--rr-border-strong)] bg-[var(--rr-surface)] p-6 sm:p-8">
+      <div className="border-t-2 border-[var(--rr-border-strong)] pt-6 pb-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-xl">
-            <span className="inline-flex items-center gap-1.5 text-xs font-brand uppercase tracking-[0.18em] text-crimson font-semibold">
-              <Sparkles className="w-3.5 h-3.5 text-gold" />
-              Perplexity-Inspired Grounded Briefs
+            <span className="inline-flex items-center gap-1.5 text-xs font-brand uppercase tracking-[0.16em] text-[#1970D8] font-semibold">
+              <Sparkles className="w-3.5 h-3.5" />
+              Grounded Newsroom Assistant
             </span>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold mt-1">
               {t('home.askAiTitle')}
@@ -60,12 +60,12 @@ export function AskAiWidget() {
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={t('home.askAiPlaceholder')}
               aria-label={t('home.askAiTitle')}
-              className="flex-1 px-4 py-3 bg-[var(--rr-bg)] border border-[var(--rr-border)] text-sm outline-none focus:border-crimson"
+              className="flex-1 px-4 py-3 bg-[var(--rr-surface-muted)] border border-[var(--rr-border)] text-sm outline-none focus:border-[#1970D8]"
             />
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-3 bg-ink dark:bg-crimson text-white text-xs font-brand font-semibold uppercase tracking-wider hover:bg-crimson transition-colors disabled:opacity-60"
+              className="px-5 py-3 bg-[#0F1E33] dark:bg-[#1970D8] text-white text-xs font-brand font-semibold uppercase tracking-wider hover:opacity-90 transition-opacity disabled:opacity-60"
             >
               {loading ? t('common.loading') : t('home.askButton')}
             </button>

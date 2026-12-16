@@ -14,15 +14,15 @@ export function ShortsPreviewStrip({ shorts }: ShortsPreviewStripProps) {
   if (shorts.length === 0) return null;
 
   return (
-    <section className="py-10 border-y border-[var(--rr-border)] bg-[var(--rr-surface)]">
+    <section className="py-10 border-b border-[var(--rr-border)] bg-[var(--rr-surface)]">
       <div className="max-w-7xl mx-auto px-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-crimson font-brand text-xs uppercase tracking-[0.18em] font-semibold mb-1">
+            <div className="inline-flex items-center gap-1.5 text-[#1970D8] font-brand text-xs uppercase tracking-[0.16em] font-semibold mb-1">
               <Zap className="w-3.5 h-3.5" />
               {t('shorts.title')}
             </div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight">
+            <h2 className="font-brand text-xl sm:text-2xl font-bold uppercase tracking-tight">
               {t('home.shortsPreview')}
             </h2>
             <p className="text-sm text-[var(--rr-text-muted)] mt-1">
@@ -31,7 +31,7 @@ export function ShortsPreviewStrip({ shorts }: ShortsPreviewStripProps) {
           </div>
           <Link
             to="/shorts"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-crimson text-white text-xs font-brand font-semibold uppercase tracking-wider hover:bg-crimson-dark transition-colors self-start"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#1970D8] text-white text-xs font-brand font-semibold uppercase tracking-wider hover:opacity-90 transition-opacity self-start"
           >
             {t('home.exploreShorts')}
             <ArrowRight className="w-3.5 h-3.5" />
@@ -43,7 +43,7 @@ export function ShortsPreviewStrip({ shorts }: ShortsPreviewStripProps) {
             <Link
               key={item._id}
               to={`/shorts?index=${idx}`}
-              className="snap-start shrink-0 w-56 sm:w-64 aspect-[9/14] relative overflow-hidden bg-ink border border-[var(--rr-border)] group"
+              className="snap-start shrink-0 w-56 sm:w-64 aspect-[9/14] relative overflow-hidden bg-ink group"
             >
               <EditorialImage
                 src={item.featuredImage}
@@ -52,7 +52,7 @@ export function ShortsPreviewStrip({ shorts }: ShortsPreviewStripProps) {
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent p-4 flex flex-col justify-between">
-                <span className="self-start px-2 py-0.5 bg-crimson text-white text-[10px] font-brand uppercase tracking-wider">
+                <span className="self-start px-2 py-0.5 bg-[#1970D8] text-white text-[10px] font-brand uppercase tracking-wider">
                   {getCategoryLabel(item.category, i18n.language)}
                 </span>
                 <div>

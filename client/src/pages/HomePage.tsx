@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock, MapPin, TrendingUp, BookOpen } from 'lucide-react';
+import { ArrowRight, MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '@/services/api';
 import { Article, SiteSettings } from '@/types';
@@ -55,17 +55,17 @@ export function HomePage() {
 
   const { data: featuredData, isLoading: loadingFeatured } = useQuery({
     queryKey: ['articles', 'featured', lang],
-    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/featured?language=${lang}&limit=6`),
+    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/featured?language=${lang}&limit=8`),
   });
 
   const { data: latestData, isLoading: loadingLatest } = useQuery({
     queryKey: ['articles', 'latest', lang],
-    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/latest?language=${lang}&limit=36`),
+    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/latest?language=${lang}&limit=40`),
   });
 
   const { data: trendingData } = useQuery({
     queryKey: ['articles', 'trending', lang],
-    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/trending?language=${lang}&limit=6`),
+    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/trending?language=${lang}&limit=8`),
   });
 
   const { data: shortsData } = useQuery({
@@ -76,7 +76,7 @@ export function HomePage() {
   const { data: exploreData, isLoading: loadingExplore } = useQuery({
     queryKey: ['articles', 'explore', exploreTab, selectedRegion, lang],
     queryFn: () => {
-      const base = `/articles?language=${lang}&limit=6`;
+      const base = `/articles?language=${lang}&limit=8`;
       if (exploreTab === 'top') return apiFetch<{ items: Article[] }>(`${base}&featured=true`);
       if (exploreTab === 'latest') return apiFetch<{ items: Article[] }>(`${base}&sort=latest`);
       if (exploreTab === 'explained') return apiFetch<{ items: Article[] }>(`${base}&explained=true`);
@@ -97,8 +97,18 @@ export function HomePage() {
   const shorts = shortsData?.items || [];
   const breakingItems = [...featured, ...latest].filter((a) => a.isBreaking);
 
+  // Broadsheet Front-Page Trio: Center Lead + Left 2 Photo Stories + Right 3 Text-Only Headlines
   const leadStory = featured[0] || latest[0];
-  const secondaryStories = (featured.slice(1, 5).length > 0 ? featured.slice(1, 5) : latest.slice(1, 5));
+  const usedIds = new Set(leadStory ? [leadStory._id] : []);
+  const pool = [...featured, ...latest].filter((a) => {
+    if (usedIds.has(a._id)) return false;
+    usedIds.add(a._id);
+    return true;
+  });
+
+  const leftPhotoStories = pool.slice(0, 2);
+  const rightTextStories = pool.slice(2, 6);
+  const centerBullets = pool.slice(6, 9);
 
   // Daily Brief items across key pillars
   const dailyBriefItems = [
@@ -110,7 +120,6 @@ export function HomePage() {
 
   const visualStories = latest.filter((a) => a.isVisualStory).slice(0, 4);
   const explainedStories = latest.filter((a) => a.explanation?.whatHappened).slice(0, 3);
-
   const settings = settingsData?.settings;
 
   return (
@@ -129,160 +138,90 @@ export function HomePage() {
         />
       )}
 
-      {/* B. The Big Story — Asymmetric Editorial Bento Grid */}
+      {/* B. Broadsheet Front-Page Lead (Left 2 Photo Stories | Center Hero | Right Text Column) */}
       {leadStory && (
-        <section className="max-w-7xl mx-auto px-4 pt-6 sm:pt-8 pb-10">
-          <div className="flex items-center justify-between border-b-2 border-[var(--rr-border-strong)] pb-2 mb-6">
-            <span className="font-brand text-xs uppercase tracking-[0.2em] font-bold text-crimson">
-              {t('home.theBigStory')}
-            </span>
-            <span className="text-[11px] uppercase tracking-wider text-[var(--rr-text-muted)]">
-              {t('brand.demoBadge')}
-            </span>
-          </div>
+        <section className="max-w-7xl mx-auto px-4 pt-6 sm:pt-8 pb-10 border-b border-[var(--rr-border)]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
+            {/* Left Column (3 cols on desktop): 2 Photo Stories */}
+            <div className="lg:col-span-3 order-2 lg:order-1 space-y-6 lg:border-r lg:border-[var(--rr-border)] lg:pr-6">
+              {leftPhotoStories.map((story, idx) => (
+                <div
+                  key={story._id}
+                  className={idx === 0 ? 'pb-6 border-b border-[var(--rr-border)]' : ''}
+                >
+                  <ArticleCard article={story} showPlayBadge={idx === 1} />
+                </div>
+              ))}
+            </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
-            {/* Lead Story */}
-            <article className="lg:col-span-8 group border-b lg:border-b-0 lg:border-r border-[var(--rr-border)] pb-6 lg:pb-0 lg:pr-8">
+            {/* Center Column (6 cols on desktop): Dominant Hero Story + Bulleted Sub-links */}
+            <article className="lg:col-span-6 order-1 lg:order-2 group">
               <Link to={`/article/${leadStory.slug}`} className="block">
-                <div className="aspect-[16/9] overflow-hidden bg-ink mb-5 border border-[var(--rr-border)]">
+                <div className="aspect-[16/10] overflow-hidden bg-ink mb-4">
                   <EditorialImage
                     src={leadStory.featuredImage}
                     alt={leadStory.title}
                     categorySlug={leadStory.category?.slug || 'lead-india'}
                     loading="eager"
-                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                    className="w-full h-full object-cover group-hover:scale-[1.015] transition-transform duration-500"
                   />
                 </div>
-                <div className="flex items-center gap-3 text-xs uppercase tracking-wider mb-2.5">
-                  <span className="px-2 py-0.5 bg-crimson text-white font-brand font-semibold">
-                    {getCategoryLabel(leadStory.category, lang)}
-                  </span>
-                  <span className="text-[var(--rr-text-muted)]">
-                    {formatRelativeTime(leadStory.publishedAt, lang)}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[var(--rr-text-muted)]">
-                    <Clock className="w-3.5 h-3.5" />
-                    {leadStory.readingTime} {t('home.minRead')}
-                  </span>
-                </div>
-                <h1 className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-bold leading-[1.12] tracking-tight group-hover:text-crimson transition-colors">
+                <h1 className="font-serif text-2xl sm:text-3xl lg:text-[34px] font-bold leading-[1.16] tracking-tight text-[var(--rr-text)] group-hover:underline">
                   {leadStory.title}
                 </h1>
-                {leadStory.subtitle && (
-                  <p className="text-base sm:text-lg text-[var(--rr-text-muted)] mt-3 leading-relaxed">
-                    {leadStory.subtitle}
-                  </p>
-                )}
+                <p className="text-[14.5px] text-[var(--rr-text-muted)] mt-2.5 leading-relaxed">
+                  {leadStory.summary}
+                </p>
+                <p className="mt-3 text-xs text-[var(--rr-text-muted)]">
+                  {formatRelativeTime(leadStory.publishedAt, lang)}
+                  <span className="mx-2">|</span>
+                  <span className="font-medium text-[var(--rr-text)]">
+                    {getCategoryLabel(leadStory.category, lang)}
+                  </span>
+                </p>
               </Link>
-            </article>
 
-            {/* Supporting Secondary Stories + Most Read */}
-            <div className="lg:col-span-4 flex flex-col justify-between gap-6">
-              <div>
-                <h2 className="font-brand text-xs uppercase tracking-[0.18em] text-[var(--rr-text-muted)] mb-2">
-                  Dispatches & Context
-                </h2>
-                <div className="divide-y divide-[var(--rr-border)]">
-                  {secondaryStories.map((story) => (
-                    <ArticleCard key={story._id} article={story} variant="compact" />
-                  ))}
-                </div>
-              </div>
-
-              {/* G. Most Read (Calculated from real recorded views) */}
-              <div className="bg-[var(--rr-surface)] border border-[var(--rr-border)] p-4">
-                <div className="flex items-center gap-2 border-b border-[var(--rr-border)] pb-2 mb-3">
-                  <TrendingUp className="w-4 h-4 text-crimson" />
-                  <h2 className="font-brand text-xs uppercase tracking-[0.18em] font-bold">
-                    {t('home.mostRead')}
-                  </h2>
-                </div>
-                <ol className="space-y-3">
-                  {trending.slice(0, 5).map((item, idx) => (
-                    <li key={item._id} className="flex items-start gap-3">
-                      <span className="font-serif text-xl font-bold text-crimson/80 leading-none w-5 shrink-0">
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <Link
-                          to={`/article/${item.slug}`}
-                          className="text-sm font-medium leading-snug hover:text-crimson transition-colors line-clamp-2"
-                        >
-                          {item.title}
-                        </Link>
-                        <span className="text-[11px] text-[var(--rr-text-muted)]">
-                          {item.views.toLocaleString()} views
-                        </span>
-                      </div>
+              {centerBullets.length > 0 && (
+                <ul className="mt-4 pt-3 border-t border-[var(--rr-border)] space-y-2">
+                  {centerBullets.map((rel) => (
+                    <li key={rel._id} className="flex items-start gap-2 text-[13.5px] font-semibold">
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--rr-text)] shrink-0" />
+                      <Link to={`/article/${rel.slug}`} className="hover:underline leading-snug">
+                        {rel.title}
+                      </Link>
                     </li>
                   ))}
-                </ol>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+                </ul>
+              )}
+            </article>
 
-      {/* C. Your Daily Brief */}
-      {settings?.homepageConfiguration?.showDailyBrief !== false && dailyBriefItems.length > 0 && (
-        <section className="bg-ink text-paper py-10 border-y border-white/10">
-          <div className="max-w-7xl mx-auto px-4">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6 border-b border-white/15 pb-4">
-              <div>
-                <span className="text-xs font-brand uppercase tracking-[0.2em] text-gold">
-                  60-Second Synthesis
-                </span>
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold mt-1">
-                  {t('home.dailyBrief')}
-                </h2>
-              </div>
-              <p className="text-xs sm:text-sm text-white/70 max-w-md">{t('home.dailyBriefSub')}</p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {dailyBriefItems.map((item) => (
-                <Link
-                  key={item._id}
-                  to={`/article/${item.slug}`}
-                  className="border border-white/15 bg-white/[0.03] p-5 hover:border-gold transition-colors flex flex-col justify-between"
-                >
-                  <div>
-                    <span className="text-[11px] font-brand uppercase tracking-[0.16em] text-gold font-semibold">
-                      {getCategoryLabel(item.category, lang)}
-                    </span>
-                    <h3 className="font-serif text-lg font-semibold leading-snug mt-2 text-white">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs text-white/70 mt-2 line-clamp-3 leading-relaxed">
-                      {item.summary}
-                    </p>
-                  </div>
-                  <span className="mt-4 text-xs text-gold inline-flex items-center gap-1 font-medium">
-                    {t('article.quickRead')} <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </Link>
+            {/* Right Column (3 cols on desktop): Text-first Editorial Wire */}
+            <div className="lg:col-span-3 order-3 lg:border-l lg:border-[var(--rr-border)] lg:pl-6">
+              {rightTextStories.map((story) => (
+                <ArticleCard key={story._id} article={story} variant="text-only" />
               ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* D. Explore Your World — Interactive Filters */}
-      <section className="max-w-7xl mx-auto px-4 py-12">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--rr-border)] pb-4 mb-6">
-          <h2 className="font-serif text-2xl sm:text-3xl font-bold">{t('home.exploreWorld')}</h2>
+      {/* D. Explore Your World — Clean Broadsheet Tab Bar */}
+      <section className="max-w-7xl mx-auto px-4 py-10 border-b border-[var(--rr-border)]">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--rr-border)] pb-3 mb-6">
+          <h2 className="font-brand text-xl sm:text-2xl font-bold uppercase tracking-tight">
+            {t('home.exploreWorld')}
+          </h2>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-4 text-xs font-brand">
             {EXPLORE_TABS.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setExploreTab(tab.id)}
-                className={`px-3 py-1.5 text-xs font-brand font-medium transition-colors border ${
+                className={`pb-1.5 border-b-2 transition-colors ${
                   exploreTab === tab.id
-                    ? 'bg-ink text-white border-ink dark:bg-crimson dark:border-crimson'
-                    : 'border-[var(--rr-border)] hover:border-crimson'
+                    ? 'border-[#1970D8] text-[var(--rr-text)] font-bold'
+                    : 'border-transparent text-[var(--rr-text-muted)] hover:text-[var(--rr-text)]'
                 }`}
               >
                 {t(tab.labelKey)}
@@ -292,9 +231,9 @@ export function HomePage() {
         </div>
 
         {exploreTab === 'near' && (
-          <div className="mb-6 p-4 bg-[var(--rr-surface)] border border-[var(--rr-border)] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm">
-              <MapPin className="w-4 h-4 text-crimson" />
+          <div className="mb-6 pb-4 border-b border-[var(--rr-border)] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-medium">
+              <MapPin className="w-4 h-4 text-[#1970D8]" />
               <span>Select region for local dispatches:</span>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -308,7 +247,7 @@ export function HomePage() {
                   }}
                   className={`px-2.5 py-1 text-xs border ${
                     selectedRegion === reg
-                      ? 'border-crimson bg-crimson text-white'
+                      ? 'border-[#1970D8] bg-[#1970D8] text-white'
                       : 'border-[var(--rr-border)]'
                   }`}
                 >
@@ -320,31 +259,107 @@ export function HomePage() {
         )}
 
         {loadingExplore ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-72 bg-[var(--rr-surface-muted)] animate-pulse" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="h-64 bg-[var(--rr-surface-muted)] animate-pulse" />
             ))}
           </div>
         ) : (exploreData?.items || []).length === 0 ? (
           <p className="text-sm text-[var(--rr-text-muted)] py-8">{t('common.noResults')}</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {(exploreData?.items || []).map((item) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8">
+            {(exploreData?.items || []).slice(0, 8).map((item) => (
               <ArticleCard key={item._id} article={item} />
             ))}
           </div>
         )}
       </section>
 
+      {/* C. Your Daily Brief — Navy Brand Anchor */}
+      {settings?.homepageConfiguration?.showDailyBrief !== false && dailyBriefItems.length > 0 && (
+        <section className="bg-[#0F1E33] text-white py-10">
+          <div className="max-w-7xl mx-auto px-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6 border-b border-white/15 pb-3">
+              <h2 className="font-brand text-xl sm:text-2xl font-bold uppercase tracking-tight">
+                {t('home.dailyBrief')}
+              </h2>
+              <p className="text-xs sm:text-sm text-white/75">{t('home.dailyBriefSub')}</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 divide-y sm:divide-y-0 sm:divide-x divide-white/15">
+              {dailyBriefItems.map((item, idx) => (
+                <Link
+                  key={item._id}
+                  to={`/article/${item.slug}`}
+                  className={`${idx > 0 ? 'pt-4 sm:pt-0 sm:pl-6' : ''} group flex flex-col justify-between`}
+                >
+                  <div>
+                    <span className="text-[11px] font-brand uppercase tracking-[0.14em] text-[#64A8E8] font-semibold">
+                      {getCategoryLabel(item.category, lang)}
+                    </span>
+                    <h3 className="font-serif text-lg font-bold leading-snug mt-1.5 text-white group-hover:underline">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-white/75 mt-2 line-clamp-3 leading-relaxed">
+                      {item.summary}
+                    </p>
+                  </div>
+                  <span className="mt-3 text-xs text-[#64A8E8] inline-flex items-center gap-1 font-medium">
+                    {t('article.quickRead')} <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* E. Rashtra Shorts Preview */}
       <ShortsPreviewStrip shorts={shorts} />
 
+      {/* G. Most Read — Classic 2-Column Numbered Broadsheet List */}
+      {trending.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 py-10 border-b border-[var(--rr-border)]">
+          <h2 className="font-brand text-xl font-bold uppercase tracking-tight border-t-2 border-[var(--rr-border-strong)] pt-3 mb-6">
+            {t('home.mostRead')}
+          </h2>
+          <ol className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
+            {trending.slice(0, 6).map((item, idx) => (
+              <li
+                key={item._id}
+                className="flex items-baseline gap-4 pb-4 border-b border-[var(--rr-border)]"
+              >
+                <span className="font-serif text-3xl font-bold text-[var(--rr-text-muted)] w-6 shrink-0">
+                  {idx + 1}
+                </span>
+                <div className="min-w-0">
+                  <Link
+                    to={`/article/${item.slug}`}
+                    className="font-serif text-base sm:text-lg font-bold leading-snug hover:underline block"
+                  >
+                    {item.title}
+                  </Link>
+                  <span className="text-[11.5px] text-[var(--rr-text-muted)] mt-1 inline-block">
+                    {getCategoryLabel(item.category, lang)} • {item.views.toLocaleString()} views
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       {/* H. Visual Stories */}
       {settings?.homepageConfiguration?.showVisualStories !== false && visualStories.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 py-12">
-          <div className="flex items-center justify-between border-b border-[var(--rr-border)] pb-3 mb-6">
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold">{t('home.visualStories')}</h2>
-            <Link to="/explore/map" className="text-xs font-brand uppercase tracking-wider text-crimson font-semibold hover:underline">
+        <section className="max-w-7xl mx-auto px-4 py-10 border-b border-[var(--rr-border)]">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="font-brand text-xl font-bold uppercase tracking-tight">
+              {t('home.visualStories')}
+            </h2>
+            <Link
+              to="/explore/map"
+              className="text-xs font-brand uppercase tracking-wider font-semibold text-[#1970D8] hover:underline"
+            >
               {t('nav.map')} →
             </Link>
           </div>
@@ -358,13 +373,9 @@ export function HomePage() {
 
       {/* I. News Explained */}
       {explainedStories.length > 0 && (
-        <section className="bg-[var(--rr-surface)] border-y border-[var(--rr-border)] py-12">
+        <section className="bg-[var(--rr-surface-muted)] py-10 border-b border-[var(--rr-border)]">
           <div className="max-w-7xl mx-auto px-4">
-            <div className="flex items-center gap-2 text-crimson font-brand text-xs uppercase tracking-[0.18em] font-semibold mb-1">
-              <BookOpen className="w-4 h-4" />
-              Context & Clarity
-            </div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold mb-6">
+            <h2 className="font-brand text-xl font-bold uppercase tracking-tight mb-6">
               {t('home.newsExplained')}
             </h2>
 
@@ -372,26 +383,30 @@ export function HomePage() {
               {explainedStories.map((item) => (
                 <div
                   key={item._id}
-                  className="border border-[var(--rr-border)] bg-[var(--rr-bg)] p-5 flex flex-col justify-between"
+                  className="bg-[var(--rr-surface)] border-t-2 border-[#1970D8] p-5 flex flex-col justify-between"
                 >
                   <div>
-                    <span className="text-[11px] font-brand uppercase tracking-wider text-crimson font-semibold">
+                    <span className="text-[11px] font-brand uppercase tracking-wider text-[#1970D8] font-semibold">
                       {getCategoryLabel(item.category, lang)}
                     </span>
                     <Link to={`/article/${item.slug}?mode=explain`}>
-                      <h3 className="font-serif text-xl font-bold mt-1.5 hover:text-crimson transition-colors">
+                      <h3 className="font-serif text-xl font-bold mt-1.5 hover:underline">
                         {item.title}
                       </h3>
                     </Link>
                     <div className="mt-4 space-y-2.5 text-xs">
-                      <div className="border-l-2 border-crimson pl-3">
-                        <strong className="block text-[var(--rr-text)]">{t('article.whatHappened')}</strong>
+                      <div className="border-l-2 border-[#1970D8] pl-3">
+                        <strong className="block text-[var(--rr-text)]">
+                          {t('article.whatHappened')}
+                        </strong>
                         <p className="text-[var(--rr-text-muted)] line-clamp-2 mt-0.5">
                           {item.explanation?.whatHappened}
                         </p>
                       </div>
-                      <div className="border-l-2 border-gold pl-3">
-                        <strong className="block text-[var(--rr-text)]">{t('article.whyItMatters')}</strong>
+                      <div className="border-l-2 border-[var(--rr-border-strong)] pl-3">
+                        <strong className="block text-[var(--rr-text)]">
+                          {t('article.whyItMatters')}
+                        </strong>
                         <p className="text-[var(--rr-text-muted)] line-clamp-2 mt-0.5">
                           {item.explanation?.whyItMatters}
                         </p>
@@ -401,7 +416,7 @@ export function HomePage() {
 
                   <Link
                     to={`/article/${item.slug}?mode=explain`}
-                    className="mt-5 text-xs font-brand uppercase tracking-wider font-semibold text-crimson inline-flex items-center gap-1 hover:underline"
+                    className="mt-5 text-xs font-brand uppercase tracking-wider font-semibold text-[#1970D8] inline-flex items-center gap-1 hover:underline"
                   >
                     {t('article.explain')} <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
@@ -412,34 +427,34 @@ export function HomePage() {
         </section>
       )}
 
-      {/* F. Category Sections — Varied Editorial Compositions */}
-      <section className="max-w-7xl mx-auto px-4 py-12 space-y-12">
+      {/* F. Category Sections — Clean Broadsheet Composition */}
+      <section className="max-w-7xl mx-auto px-4 py-10 space-y-12">
         {CATEGORY_SECTIONS.map((catSlug, sectionIdx) => {
           const catArticles = latest.filter((a) => a.category?.slug === catSlug).slice(0, 3);
           if (catArticles.length === 0) return null;
           const catLabel = getCategoryLabel(catArticles[0].category, lang);
-
-          // Alternate editorial compositions so sections never feel repetitive
           const isSplitLayout = sectionIdx % 2 === 0;
 
           return (
-            <div key={catSlug} className="border-t-2 border-[var(--rr-border-strong)] pt-5">
+            <div key={catSlug} className="border-t-2 border-[var(--rr-border-strong)] pt-4">
               <div className="flex items-center justify-between mb-5">
-                <h2 className="font-serif text-2xl font-bold">{catLabel}</h2>
+                <h2 className="font-brand text-xl font-bold uppercase tracking-tight">
+                  {catLabel}
+                </h2>
                 <Link
                   to={`/category/${catSlug}`}
-                  className="text-xs font-brand uppercase tracking-wider font-semibold text-crimson hover:underline"
+                  className="text-xs font-brand font-semibold hover:underline inline-flex items-center gap-1"
                 >
-                  View all {catLabel} →
+                  {catLabel} <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
 
               {isSplitLayout && catArticles.length >= 2 ? (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
                   <div className="lg:col-span-6">
                     <ArticleCard article={catArticles[0]} />
                   </div>
-                  <div className="lg:col-span-6 divide-y divide-[var(--rr-border)]">
+                  <div className="lg:col-span-6">
                     {catArticles.slice(1).map((a) => (
                       <ArticleCard key={a._id} article={a} variant="horizontal" />
                     ))}
