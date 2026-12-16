@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   Mail,
   Plus,
+  RefreshCw,
   Settings,
   Trash2,
   Upload,
@@ -46,6 +47,8 @@ export function AdminDashboardPage() {
 
   // Settings form state
   const [settingsMsg, setSettingsMsg] = useState('');
+  const [syncingLive, setSyncingLive] = useState(false);
+  const [syncMsg, setSyncMsg] = useState('');
 
   const { data: statsData } = useQuery({
     queryKey: ['admin-stats'],
@@ -174,6 +177,27 @@ export function AdminDashboardPage() {
 
   const stats = statsData?.stats;
 
+  const handleSyncLive = async () => {
+    setSyncingLive(true);
+    setSyncMsg('');
+    try {
+      const res = await apiFetch<{ totalImported?: number; skipped?: boolean; reason?: string }>(
+        '/admin/sync-live',
+        { method: 'POST' }
+      );
+      setSyncMsg(
+        res.skipped
+          ? res.reason || 'Skipped'
+          : `Synced ${res.totalImported ?? 0} live wire stories.`
+      );
+      refreshAll();
+    } catch (err: any) {
+      setSyncMsg(err.message || 'Live sync failed');
+    } finally {
+      setSyncingLive(false);
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <SeoHead title="Newsroom CMS — RASHTRAREPORT" canonicalPath="/admin" />
@@ -184,17 +208,31 @@ export function AdminDashboardPage() {
             Newsroom CMS • {user?.role}
           </span>
           <h1 className="font-serif text-3xl font-bold mt-1">RASHTRAREPORT Desk</h1>
+          {syncMsg && <p className="text-xs text-[#1970D8] mt-1 font-medium">{syncMsg}</p>}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingId(null);
-            setEditorOpen(true);
-          }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-crimson text-white text-xs font-brand uppercase tracking-wider font-semibold hover:bg-crimson-dark"
-        >
-          <Plus className="w-4 h-4" /> New Report
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isEditorOrAdmin && (
+            <button
+              type="button"
+              disabled={syncingLive}
+              onClick={handleSyncLive}
+              className="inline-flex items-center gap-2 px-4 py-2.5 border border-[var(--rr-border-strong)] text-xs font-brand uppercase tracking-wider font-semibold hover:bg-[var(--rr-surface-muted)] disabled:opacity-60"
+            >
+              <RefreshCw className={`w-4 h-4 ${syncingLive ? 'animate-spin' : ''}`} />
+              {syncingLive ? 'Syncing Wire...' : 'Sync Live News'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setEditingId(null);
+              setEditorOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-crimson text-white text-xs font-brand uppercase tracking-wider font-semibold hover:bg-crimson-dark"
+          >
+            <Plus className="w-4 h-4" /> New Report
+          </button>
+        </div>
       </div>
 
       {/* CMS Navigation Tabs */}

@@ -935,8 +935,8 @@ async function seed() {
       isFeatured: Boolean(tpl.isFeatured),
       isBreaking: Boolean(tpl.isBreaking),
       isShort: Boolean(tpl.isShort),
-      views: tpl.views || Math.max(400, 1900 - index * 25),
-      likesCount: Math.max(12, Math.floor((tpl.views || 900) / 45)),
+      views: 0,
+      likesCount: 0,
       publishedAt,
     };
   });

@@ -23,6 +23,7 @@ import {
   ingestNewsHandler,
   searchArticles,
   subscribeNewsletter,
+  syncLiveNewsHandler,
   updateSettings,
   updateUserRole,
   uploadMedia,
@@ -111,6 +112,12 @@ router.post(
   requireRole('editor', 'admin'),
   validate(ingestNewsSchema),
   ingestNewsHandler
+);
+router.post(
+  '/admin/sync-live',
+  requireAuth,
+  requireRole('editor', 'admin'),
+  syncLiveNewsHandler
 );
 
 // Settings & Health

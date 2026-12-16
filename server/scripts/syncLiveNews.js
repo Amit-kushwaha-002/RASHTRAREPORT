@@ -1,0 +1,42 @@
+import { connectDB, disconnectDB } from '../src/config/db.js';
+import { Article } from '../src/models/Article.js';
+import { syncLiveNewsChannel } from '../src/services/newsIngestionService.js';
+
+async function run() {
+  await connectDB();
+
+  if (process.argv.includes('--normalize')) {
+    await Article.updateMany({}, { $set: { views: 0 } });
+    const all = await Article.find().select('_id title language').lean();
+    const hiIds = all
+      .filter((a) => a.language === 'en' && /[\u0900-\u097F]/.test(a.title))
+      .map((a) => a._id);
+    if (hiIds.length > 0) {
+      await Article.updateMany({ _id: { $in: hiIds } }, { $set: { language: 'hi' } });
+    }
+    for (const a of all) {
+      if (a.title.includes('&amp;') || a.title.includes('&#')) {
+        const clean = a.title
+          .replace(/&amp;/g, '&')
+          .replace(/&#0?39;|&apos;|&#8217;|&#8216;/g, "'");
+        await Article.updateOne({ _id: a._id }, { $set: { title: clean } });
+      }
+    }
+  }
+
+  const result = await syncLiveNewsChannel({ force: true });
+  const enTop = await Article.find({ language: 'en', status: 'published' })
+    .select('title featuredImage publishedAt')
+    .sort({ publishedAt: -1 })
+    .limit(5)
+    .lean();
+
+  console.log('[SyncLiveNews]', JSON.stringify(result));
+  console.log('[Top EN Live Stories]', enTop.map((a) => ({ title: a.title, img: a.featuredImage })));
+  await disconnectDB();
+}
+
+run().catch((err) => {
+  console.error('[SyncLiveNews] Failed:', err.message);
+  process.exit(1);
+});

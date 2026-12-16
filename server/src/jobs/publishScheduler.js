@@ -1,4 +1,5 @@
 import { Article } from '../models/Article.js';
+import { syncLiveNewsChannel } from '../services/newsIngestionService.js';
 
 export async function runScheduledPublications() {
   const now = new Date();
@@ -33,5 +34,21 @@ export function startPublishScheduler(intervalMs = 30000) {
     });
   }, intervalMs);
   timer.unref();
+
+  // Trigger initial live news sync shortly after startup & every 20 minutes
+  const initialSync = setTimeout(() => {
+    syncLiveNewsChannel().catch((err) => {
+      console.warn('[LiveSync] Startup sync note:', err.message);
+    });
+  }, 3000);
+  initialSync.unref();
+
+  const liveSyncTimer = setInterval(() => {
+    syncLiveNewsChannel().catch((err) => {
+      console.warn('[LiveSync] Periodic sync note:', err.message);
+    });
+  }, 20 * 60 * 1000);
+  liveSyncTimer.unref();
+
   return timer;
 }

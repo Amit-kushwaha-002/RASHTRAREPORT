@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowRight, MapPin } from 'lucide-react';
+import { ArrowRight, MapPin, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '@/services/api';
 import { Article, SiteSettings } from '@/types';
@@ -53,24 +53,38 @@ export function HomePage() {
     queryFn: () => apiFetch<{ settings: SiteSettings }>('/settings'),
   });
 
-  const { data: featuredData, isLoading: loadingFeatured } = useQuery({
+  const {
+    data: featuredData,
+    isLoading: loadingFeatured,
+    refetch: refetchFeatured,
+  } = useQuery({
     queryKey: ['articles', 'featured', lang],
     queryFn: () => apiFetch<{ items: Article[] }>(`/articles/featured?language=${lang}&limit=8`),
+    refetchInterval: 120 * 1000,
   });
 
-  const { data: latestData, isLoading: loadingLatest } = useQuery({
+  const {
+    data: latestData,
+    isLoading: loadingLatest,
+    dataUpdatedAt,
+    isFetching: fetchingLatest,
+    refetch: refetchLatest,
+  } = useQuery({
     queryKey: ['articles', 'latest', lang],
-    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/latest?language=${lang}&limit=40`),
+    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/latest?language=${lang}&limit=48`),
+    refetchInterval: 120 * 1000,
   });
 
-  const { data: trendingData } = useQuery({
+  const { data: trendingData, refetch: refetchTrending } = useQuery({
     queryKey: ['articles', 'trending', lang],
     queryFn: () => apiFetch<{ items: Article[] }>(`/articles/trending?language=${lang}&limit=8`),
+    refetchInterval: 120 * 1000,
   });
 
   const { data: shortsData } = useQuery({
     queryKey: ['articles', 'shorts', lang],
     queryFn: () => apiFetch<{ items: Article[] }>(`/articles/shorts?language=${lang}&limit=10`),
+    refetchInterval: 120 * 1000,
   });
 
   const { data: exploreData, isLoading: loadingExplore } = useQuery({
@@ -137,6 +151,35 @@ export function HomePage() {
           customAlert={settings?.breakingNewsConfiguration?.customAlertText}
         />
       )}
+
+      {/* Live News Channel Ticker Status */}
+      <div className="max-w-7xl mx-auto px-4 pt-4 flex items-center justify-between text-[11.5px] text-[var(--rr-text-muted)]">
+        <div className="inline-flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 font-brand font-bold uppercase tracking-wider text-crimson">
+            <span className="w-2 h-2 rounded-full bg-crimson animate-pulse" aria-hidden="true" />
+            LIVE DESK
+          </span>
+          <span>
+            Updated{' '}
+            {new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }).format(dataUpdatedAt || Date.now())}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            refetchFeatured();
+            refetchLatest();
+            refetchTrending();
+          }}
+          className="inline-flex items-center gap-1 hover:text-[var(--rr-text)] transition-colors"
+        >
+          <RefreshCw className={`w-3 h-3 ${fetchingLatest ? 'animate-spin' : ''}`} />
+          Refresh Feed
+        </button>
+      </div>
 
       {/* B. Broadsheet Front-Page Lead (Left 2 Photo Stories | Center Hero | Right Text Column) */}
       {leadStory && (

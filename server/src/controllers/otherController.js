@@ -12,7 +12,7 @@ import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js';
 import { env } from '../config/env.js';
 import { answerNewsQuestion } from '../services/aiService.js';
 import { getMapArticles, searchPublishedArticles } from '../services/articleService.js';
-import { ingestFromNewsData } from '../services/newsIngestionService.js';
+import { ingestFromNewsData, syncLiveNewsChannel } from '../services/newsIngestionService.js';
 import { ApiError, asyncHandler } from '../utils/apiError.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -289,6 +289,11 @@ export const ingestNewsHandler = asyncHandler(async (req, res) => {
     ...req.body,
   });
   res.status(201).json({ success: true, ...result });
+});
+
+export const syncLiveNewsHandler = asyncHandler(async (_req, res) => {
+  const result = await syncLiveNewsChannel({ force: true });
+  res.json({ success: true, ...result });
 });
 
 export const getSitemapXml = asyncHandler(async (_req, res) => {

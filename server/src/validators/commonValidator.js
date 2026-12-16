@@ -63,4 +63,5 @@ export const ingestNewsSchema = z.object({
   category: z.string().trim().max(40).optional().default(''),
   q: z.string().trim().max(100).optional().default(''),
   limit: z.number().int().min(1).max(10).optional().default(5),
+  autoPublish: z.boolean().optional().default(false),
 });

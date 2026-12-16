@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { resolveArticleImage } from '@/utils/format';
 
 interface EditorialImageProps {
@@ -19,11 +19,16 @@ export function EditorialImage({
   const fallback = `/editorial/${categorySlug}.svg`;
   const [imgSrc, setImgSrc] = useState(() => resolveArticleImage(src, categorySlug));
 
+  useEffect(() => {
+    setImgSrc(resolveArticleImage(src, categorySlug));
+  }, [src, categorySlug]);
+
   return (
     <img
       src={imgSrc}
       alt={alt}
       loading={loading}
+      referrerPolicy="no-referrer"
       onError={() => {
         if (imgSrc !== fallback) setImgSrc(fallback);
       }}
