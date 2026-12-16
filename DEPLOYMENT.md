@@ -7,6 +7,7 @@
 3. **Frontend Host (Vercel)** — Serves the built `client/dist/` SPA with rewrites configured in `client/vercel.json`.
 4. **Cloudinary (Optional)** — Managed image hosting (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`). Without these, uploads fall back to ephemeral local disk (`server/uploads/`).
 5. **Google Gemini API (Optional)** — Powers live Ask Rashtra AI synthesis (`GEMINI_API_KEY`). Without this, Ask Rashtra AI runs in grounded MongoDB retrieval mode.
+6. **NewsData.io API (Optional)** — Enables editor/admin wire ingestion via `POST /api/admin/ingest` (`NEWSDATA_API_KEY`). Imported articles enter `review` status rather than auto-publishing.
 
 ---
 
@@ -30,6 +31,7 @@ CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.0-flash
+NEWSDATA_API_KEY=
 ```
 
 > **Cross-Domain Cookie Note:** When the frontend (`vercel.app`) and backend (`onrender.com`) are on different domains, set `COOKIE_SAME_SITE=none` and `NODE_ENV=production` so `HttpOnly` JWT cookies and CSRF cookies transmit securely over HTTPS.

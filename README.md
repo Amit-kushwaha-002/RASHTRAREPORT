@@ -41,6 +41,7 @@ In `server/.env`:
 - `JWT_SECRET`: Strong secret (24+ chars)
 - Optional: `CLOUDINARY_*` for cloud image uploads (uses local `server/uploads/` fallback if empty)
 - Optional: `GEMINI_API_KEY` for live Gemini explanations (uses grounded MongoDB synthesis if empty)
+- Optional: `NEWSDATA_API_KEY` for editorial wire ingestion (`POST /api/admin/ingest`, imports into `review` status for human verification)
 
 ### 2. Install & Seed
 ```bash
