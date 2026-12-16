@@ -12,6 +12,7 @@ import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js';
 import { env } from '../config/env.js';
 import { answerNewsQuestion } from '../services/aiService.js';
 import { getMapArticles, searchPublishedArticles } from '../services/articleService.js';
+import { ingestFromNewsData } from '../services/newsIngestionService.js';
 import { ApiError, asyncHandler } from '../utils/apiError.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -276,9 +277,18 @@ export const getHealth = asyncHandler(async (_req, res) => {
     status: dbConnected ? 'ok' : 'degraded',
     database: dbConnected ? 'connected' : 'disconnected',
     aiConfigured: Boolean(env.geminiApiKey),
+    newsdataConfigured: Boolean(env.newsdataApiKey),
     cloudinaryConfigured: isCloudinaryConfigured,
     timestamp: new Date().toISOString(),
   });
+});
+
+export const ingestNewsHandler = asyncHandler(async (req, res) => {
+  const result = await ingestFromNewsData({
+    actorId: req.user._id,
+    ...req.body,
+  });
+  res.status(201).json({ success: true, ...result });
 });
 
 export const getSitemapXml = asyncHandler(async (_req, res) => {

@@ -20,6 +20,7 @@ import {
   getMediaLibrary,
   getNewsMap,
   getPublicSettings,
+  ingestNewsHandler,
   searchArticles,
   subscribeNewsletter,
   updateSettings,
@@ -34,6 +35,7 @@ import { ApiError } from '../utils/apiError.js';
 import {
   askAiSchema,
   historyUpdateSchema,
+  ingestNewsSchema,
   newsletterSchema,
   updateSettingsSchema,
   updateUserRoleSchema,
@@ -103,6 +105,13 @@ router.patch(
   updateUserRole
 );
 router.get('/admin/subscribers', requireAuth, requireRole('editor', 'admin'), getAdminSubscribers);
+router.post(
+  '/admin/ingest',
+  requireAuth,
+  requireRole('editor', 'admin'),
+  validate(ingestNewsSchema),
+  ingestNewsHandler
+);
 
 // Settings & Health
 router.get('/settings', getPublicSettings);

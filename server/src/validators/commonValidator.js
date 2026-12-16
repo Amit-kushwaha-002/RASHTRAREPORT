@@ -56,3 +56,11 @@ export const updateSettingsSchema = z.object({
 export const updateUserRoleSchema = z.object({
   role: z.enum(['reader', 'author', 'editor', 'admin']),
 });
+
+export const ingestNewsSchema = z.object({
+  country: z.string().trim().max(10).optional().default('in'),
+  language: z.enum(['en', 'hi']).optional().default('en'),
+  category: z.string().trim().max(40).optional().default(''),
+  q: z.string().trim().max(100).optional().default(''),
+  limit: z.number().int().min(1).max(10).optional().default(5),
+});
