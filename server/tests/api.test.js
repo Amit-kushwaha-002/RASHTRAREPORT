@@ -192,4 +192,30 @@ describe('RASHTRAREPORT API Integration Suite', () => {
       .set('x-csrf-token', adminCsrf);
     expect(delRes.status).toBe(200);
   });
+
+  it('enforces RBAC on /api/admin/ingest and serves /sitemap.xml', async () => {
+    const readerIngest = await readerAgent
+      .post('/api/admin/ingest')
+      .set('x-csrf-token', readerCsrf)
+      .send({ limit: 2 });
+    expect(readerIngest.status).toBe(403);
+
+    const sitemapRes = await request(app).get('/sitemap.xml');
+    expect(sitemapRes.status).toBe(200);
+    expect(sitemapRes.text).toContain('<urlset');
+  });
+
+  it('allows authenticated password change and rejects wrong current password', async () => {
+    const wrongRes = await readerAgent
+      .post('/api/auth/change-password')
+      .set('x-csrf-token', readerCsrf)
+      .send({ currentPassword: 'WrongPassword!', newPassword: 'NewPassword!23' });
+    expect(wrongRes.status).toBe(400);
+
+    const okRes = await readerAgent
+      .post('/api/auth/change-password')
+      .set('x-csrf-token', readerCsrf)
+      .send({ currentPassword: 'ReaderPass!23', newPassword: 'NewPassword!23' });
+    expect(okRes.status).toBe(200);
+  });
 });
