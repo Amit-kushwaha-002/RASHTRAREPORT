@@ -12,7 +12,11 @@ import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js';
 import { env } from '../config/env.js';
 import { answerNewsQuestion } from '../services/aiService.js';
 import { getMapArticles, searchPublishedArticles } from '../services/articleService.js';
-import { ingestFromNewsData, syncLiveNewsChannel } from '../services/newsIngestionService.js';
+import {
+  getLiveSyncStatus,
+  ingestFromNewsData,
+  syncLiveNewsChannel,
+} from '../services/newsIngestionService.js';
 import { ApiError, asyncHandler } from '../utils/apiError.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -272,6 +276,7 @@ export const updateSettings = asyncHandler(async (req, res) => {
 
 export const getHealth = asyncHandler(async (_req, res) => {
   const dbConnected = mongoose.connection.readyState === 1;
+  const liveWire = dbConnected ? await getLiveSyncStatus() : { configured: Boolean(env.newsdataApiKey) };
   res.status(dbConnected ? 200 : 503).json({
     success: dbConnected,
     status: dbConnected ? 'ok' : 'degraded',
@@ -279,6 +284,7 @@ export const getHealth = asyncHandler(async (_req, res) => {
     aiConfigured: Boolean(env.geminiApiKey),
     newsdataConfigured: Boolean(env.newsdataApiKey),
     cloudinaryConfigured: isCloudinaryConfigured,
+    liveWire,
     timestamp: new Date().toISOString(),
   });
 });

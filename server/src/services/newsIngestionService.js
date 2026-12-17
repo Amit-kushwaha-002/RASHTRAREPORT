@@ -25,13 +25,14 @@ const CITY_LOCATIONS = [
   { keywords: ['madhya pradesh', 'jabalpur', 'gwalior', 'ujjain'], location: { country: 'India', state: 'Madhya Pradesh', city: 'Bhopal', lat: 23.2599, lng: 77.4126 } },
   { keywords: ['mumbai', 'maharashtra', 'pune', 'nagpur'], location: { country: 'India', state: 'Maharashtra', city: 'Mumbai', lat: 19.076, lng: 72.8777 } },
   { keywords: ['bengaluru', 'bangalore', 'karnataka'], location: { country: 'India', state: 'Karnataka', city: 'Bengaluru', lat: 12.9716, lng: 77.5946 } },
-  { keywords: ['chennai', 'tamil nadu'], location: { country: 'India', state: 'Tamil Nadu', city: 'Chennai', lat: 13.0827, lng: 80.2707 } },
+  { keywords: ['chennai', 'tamil nadu', 'madras'], location: { country: 'India', state: 'Tamil Nadu', city: 'Chennai', lat: 13.0827, lng: 80.2707 } },
   { keywords: ['kolkata', 'west bengal', 'asansol'], location: { country: 'India', state: 'West Bengal', city: 'Kolkata', lat: 22.5726, lng: 88.3639 } },
   { keywords: ['hyderabad', 'telangana'], location: { country: 'India', state: 'Telangana', city: 'Hyderabad', lat: 17.385, lng: 78.4867 } },
   { keywords: ['ahmedabad', 'gujarat', 'surat'], location: { country: 'India', state: 'Gujarat', city: 'Ahmedabad', lat: 23.0225, lng: 72.5714 } },
   { keywords: ['lucknow', 'uttar pradesh', 'noida', 'varanasi'], location: { country: 'India', state: 'Uttar Pradesh', city: 'Lucknow', lat: 26.8467, lng: 80.9462 } },
   { keywords: ['jaipur', 'rajasthan'], location: { country: 'India', state: 'Rajasthan', city: 'Jaipur', lat: 26.9124, lng: 75.7873 } },
   { keywords: ['guwahati', 'assam'], location: { country: 'India', state: 'Assam', city: 'Guwahati', lat: 26.1445, lng: 91.7362 } },
+  { keywords: ['kashmir', 'jammu', 'srinagar'], location: { country: 'India', state: 'Jammu & Kashmir', city: 'Srinagar', lat: 34.0837, lng: 74.7973 } },
   { keywords: ['delhi', 'new delhi', 'parliament', 'modi', 'murmu'], location: { country: 'India', state: 'Delhi', city: 'New Delhi', lat: 28.6139, lng: 77.209 } },
 ];
 
@@ -76,6 +77,7 @@ export async function ingestFromNewsData({
   autoPublish = false,
   markBreaking = false,
   markFeatured = false,
+  forceCategorySlug = '',
 }) {
   if (!env.newsdataApiKey) {
     throw new ApiError(400, 'NEWSDATA_API_KEY is not configured in server environment');
@@ -109,6 +111,7 @@ export async function ingestFromNewsData({
     const item = rows[i];
     const cleanTitle = decodeHtmlEntities(stripHtml(item.title || '')).slice(0, 220);
     if (!cleanTitle || cleanTitle.length < 4) continue;
+
     const cleanImgUrl = decodeHtmlEntities(String(item.image_url || '').trim());
     if (!cleanImgUrl || !cleanImgUrl.startsWith('http')) {
       skipped.push(cleanTitle);
@@ -116,10 +119,10 @@ export async function ingestFromNewsData({
     }
 
     const baseSlug = slugify(cleanTitle) || `wire-${Date.now()}-${i}`;
-    const existing = await Article.findOne({
-      $or: [{ slug: baseSlug }, { title: cleanTitle }],
-    }).select('_id');
+    const dupeQuery = [{ slug: baseSlug }, { title: cleanTitle }];
+    if (item.article_id) dupeQuery.push({ externalId: String(item.article_id) });
 
+    const existing = await Article.findOne({ $or: dupeQuery }).select('_id');
     if (existing) {
       skipped.push(cleanTitle);
       continue;
@@ -130,6 +133,7 @@ export async function ingestFromNewsData({
       : [];
     const matchedCat = upstreamCats.find((c) => CATEGORY_MAP[c]);
     const mappedSlug =
+      forceCategorySlug ||
       (category && CATEGORY_MAP[category.toLowerCase()]) ||
       (matchedCat && CATEGORY_MAP[matchedCat]) ||
       'india';
@@ -138,50 +142,87 @@ export async function ingestFromNewsData({
 
     const rawDesc = decodeHtmlEntities(stripHtml(item.description || cleanTitle)).slice(0, 750);
     const summary = rawDesc.length >= 10 ? rawDesc : `${cleanTitle}.`;
-    const rawBody = stripHtml(item.content || '');
-    const fullParagraph =
-      rawBody && !rawBody.includes('ONLY AVAILABLE IN PAID PLANS')
-        ? rawBody
-        : `${summary} Reported by ${item.source_name || item.source_id || 'News Wire'}.`;
+    const rawBody = decodeHtmlEntities(stripHtml(item.content || ''));
+    const hasFullContent = Boolean(rawBody && !rawBody.includes('ONLY AVAILABLE IN PAID PLANS'));
+
+    const sourceName = item.source_name || item.source_id || 'NewsData Wire';
+    const creator = Array.isArray(item.creator) && item.creator.length > 0 ? item.creator.join(', ') : sourceName;
+    const rawTags = [
+      ...(Array.isArray(item.keywords) ? item.keywords : []),
+      ...(Array.isArray(item.ai_tag) ? item.ai_tag : []),
+    ]
+      .map((t) => decodeHtmlEntities(String(t || '').trim()))
+      .filter((t) => t && !t.includes('ONLY AVAILABLE'));
+    const tags = Array.from(new Set(rawTags)).slice(0, 6);
+    if (tags.length === 0) tags.push(mappedSlug, 'live-wire');
+
+    const location = inferLocation(`${cleanTitle} ${summary}`, country);
+    const publishedAt = parsePubDate(item.pubDate);
+    const fetchedAt = item.fetched_at ? parsePubDate(item.fetched_at) : new Date();
+
+    const bodyParagraph = hasFullContent
+      ? `<p>${rawBody}</p>`
+      : `<p><strong>${summary}</strong></p><p>Reported by <strong>${creator}</strong> via ${sourceName} (${
+          location.city || location.country
+        }).</p>`;
+
+    const detailsList = [
+      `<li><strong>Publisher:</strong> ${sourceName}</li>`,
+      `<li><strong>Byline / Desk:</strong> ${creator}</li>`,
+      `<li><strong>Region:</strong> ${[location.city, location.state, location.country].filter(Boolean).join(', ')}</li>`,
+      tags.length > 0 ? `<li><strong>Topics:</strong> ${tags.join(', ')}</li>` : '',
+    ]
+      .filter(Boolean)
+      .join('');
 
     const sourceLink = item.link
-      ? `<p><a href="${item.link}" target="_blank" rel="noopener noreferrer">Read original wire dispatch on ${
-          item.source_name || item.source_id || 'Publisher'
-        }</a></p>`
+      ? `<p><a href="${item.link}" target="_blank" rel="noopener noreferrer">Read complete report at ${sourceName} →</a></p>`
       : '';
+
     const content = sanitizeArticleHtml(
-      `<p><strong>${summary}</strong></p><p>${fullParagraph}</p>${sourceLink}`
+      `${bodyParagraph}<h2>Dispatch Metadata</h2><ul>${detailsList}</ul>${sourceLink}`
     );
 
-    const publishedAt = parsePubDate(item.pubDate);
-    const location = inferLocation(`${cleanTitle} ${summary}`, country);
     const isTopItem = i < 2;
     const detectedLang = /[\u0900-\u097F]/.test(cleanTitle) ? 'hi' : language === 'hi' ? 'hi' : 'en';
 
     const doc = await Article.create({
       title: cleanTitle,
       slug: baseSlug,
-      subtitle: `${item.source_name || 'Live Desk'} • Live Wire Dispatch`,
+      subtitle: `${sourceName} • Live Wire Dispatch`,
       summary,
       content,
       explanation: {
         whatHappened: summary,
-        whyItMatters: `Developing report from ${item.source_name || 'live national wire'} in ${mappedSlug}.`,
+        whyItHappened: `Published via ${sourceName} wire coverage (${upstreamCats.join(', ') || mappedSlug}).`,
+        whyItMatters: `Developing report from ${sourceName} covering ${tags.slice(0, 3).join(', ')}.`,
+        whoIsAffected: `Readers and stakeholders in ${location.state || location.country || 'India'}.`,
+        whatNext: `Follow ongoing updates via ${sourceName} or explore related stories below.`,
       },
-      whyItMatters: `Developing report from ${item.source_name || 'live national wire'}.`,
+      whyItMatters: `Developing report from ${sourceName} covering ${tags.slice(0, 3).join(', ')}.`,
       category: categoryId,
       author: actorId,
-      tags: Array.isArray(item.keywords) && item.keywords.length > 0
-        ? item.keywords.slice(0, 6)
-        : [mappedSlug, 'live-wire'],
+      tags,
       featuredImage: cleanImgUrl,
       imageCaption: cleanTitle,
-      imageCredit: item.source_name || item.source_id || 'NewsData Live Wire',
+      imageCredit: sourceName,
       sources: [
         {
-          title: item.source_name || item.source_id || 'Live Wire Source',
-          url: item.link || '',
-          publisher: item.source_id || 'NewsData',
+          title: sourceName,
+          url: item.link || item.source_url || '',
+          publisher: item.source_id || sourceName,
+        },
+      ],
+      timeline: [
+        {
+          date: publishedAt.toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+          title: `Published by ${sourceName}`,
+          description: cleanTitle,
+        },
+        {
+          date: fetchedAt.toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+          title: 'Indexed on RASHTRAREPORT Live Desk',
+          description: `Categorized under ${mappedSlug}`,
         },
       ],
       location,
@@ -194,6 +235,13 @@ export async function ingestFromNewsData({
       isShort: true,
       isVisualStory: isTopItem,
       views: 0,
+      externalId: item.article_id ? String(item.article_id) : undefined,
+      externalSource: {
+        name: sourceName,
+        url: item.source_url || '',
+        icon: item.source_icon || '',
+        creator,
+      },
     });
 
     created.push({ id: doc._id, title: doc.title, slug: doc.slug, status: doc.status });
@@ -209,6 +257,23 @@ export async function ingestFromNewsData({
 
 let lastLiveSyncAt = 0;
 
+export async function getLiveSyncStatus() {
+  const [liveCount, latestWire] = await Promise.all([
+    Article.countDocuments({ externalId: { $exists: true, $ne: '' } }),
+    Article.findOne({ subtitle: /Live Wire Dispatch/i })
+      .sort({ createdAt: -1 })
+      .select('createdAt publishedAt title')
+      .lean(),
+  ]);
+
+  return {
+    configured: Boolean(env.newsdataApiKey),
+    liveArticlesCount: liveCount,
+    lastSyncedAt: latestWire?.createdAt || (lastLiveSyncAt ? new Date(lastLiveSyncAt) : null),
+    latestHeadline: latestWire?.title || null,
+  };
+}
+
 export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 60 * 1000 } = {}) {
   if (!env.newsdataApiKey) return { skipped: true, reason: 'No NEWSDATA_API_KEY configured' };
   const now = Date.now();
@@ -216,7 +281,6 @@ export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 
     return { skipped: true, reason: 'Synced recently' };
   }
 
-  // Also check DB timestamp on cold start so restarts respect cooldown
   if (!force && lastLiveSyncAt === 0) {
     const latestWire = await Article.findOne({ subtitle: /Live Wire Dispatch/i })
       .sort({ createdAt: -1 })
@@ -247,8 +311,11 @@ export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 
     { country: 'in', language: 'en', category: 'politics', limit: 5, markFeatured: true },
     { country: 'in', language: 'en', category: 'business', limit: 5, markFeatured: false },
     { country: 'in', language: 'en', category: 'technology', limit: 5, markFeatured: false },
+    { country: 'in', language: 'en', category: 'science', limit: 4, markFeatured: false },
+    { country: 'in', language: 'en', category: 'health', limit: 4, markFeatured: false },
     { country: 'in', language: 'en', category: 'sports', limit: 4, markFeatured: false },
     { country: 'in', language: 'en', category: 'entertainment', limit: 4, markFeatured: false },
+    { country: 'in', language: 'en', q: 'Madhya Pradesh OR Bhopal OR Indore', limit: 4, forceCategorySlug: 'madhya-pradesh' },
     { country: '', language: 'en', category: 'world', limit: 5, markFeatured: true },
     { country: 'in', language: 'hi', category: 'top', limit: 6, markBreaking: true, markFeatured: true },
   ];
@@ -263,7 +330,7 @@ export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 
       });
       totalImported += res.importedCount;
     } catch (err) {
-      console.warn(`[LiveSync] Feed (${feed.category}/${feed.language}) skipped:`, err.message);
+      console.warn(`[LiveSync] Feed (${feed.category || feed.q}/${feed.language}) skipped:`, err.message);
     }
   }
 

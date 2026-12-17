@@ -87,6 +87,13 @@ const articleSchema = new mongoose.Schema(
     isShort: { type: Boolean, default: false, index: true },
     views: { type: Number, default: 0, min: 0, index: true },
     likesCount: { type: Number, default: 0, min: 0 },
+    externalId: { type: String, trim: true, index: true, sparse: true },
+    externalSource: {
+      name: { type: String, default: '' },
+      url: { type: String, default: '' },
+      icon: { type: String, default: '' },
+      creator: { type: String, default: '' },
+    },
     publishedAt: { type: Date, default: null, index: true },
     scheduledAt: { type: Date, default: null, index: true },
   },
