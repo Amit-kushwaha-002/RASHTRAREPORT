@@ -7,7 +7,7 @@ async function run() {
 
   if (process.argv.includes('--normalize')) {
     await Article.updateMany({}, { $set: { views: 0 } });
-    const all = await Article.find().select('_id title language').lean();
+    const all = await Article.find().select('_id title featuredImage language').lean();
     const hiIds = all
       .filter((a) => a.language === 'en' && /[\u0900-\u097F]/.test(a.title))
       .map((a) => a._id);
@@ -15,11 +15,17 @@ async function run() {
       await Article.updateMany({ _id: { $in: hiIds } }, { $set: { language: 'hi' } });
     }
     for (const a of all) {
-      if (a.title.includes('&amp;') || a.title.includes('&#')) {
-        const clean = a.title
+      const updates = {};
+      if (a.title?.includes('&amp;') || a.title?.includes('&#')) {
+        updates.title = a.title
           .replace(/&amp;/g, '&')
           .replace(/&#0?39;|&apos;|&#8217;|&#8216;/g, "'");
-        await Article.updateOne({ _id: a._id }, { $set: { title: clean } });
+      }
+      if (a.featuredImage?.includes('&amp;')) {
+        updates.featuredImage = a.featuredImage.replace(/&amp;/g, '&');
+      }
+      if (Object.keys(updates).length > 0) {
+        await Article.updateOne({ _id: a._id }, { $set: updates });
       }
     }
   }

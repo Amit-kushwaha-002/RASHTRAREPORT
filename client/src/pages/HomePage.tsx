@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MapPin, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -42,7 +42,9 @@ const CATEGORY_SECTIONS = [
 
 export function HomePage() {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
   const lang = i18n.language === 'hi' ? 'hi' : 'en';
+  const [refreshingLive, setRefreshingLive] = useState(false);
   const [exploreTab, setExploreTab] = useState<(typeof EXPLORE_TABS)[number]['id']>('top');
   const [selectedRegion, setSelectedRegion] = useState<string>(() => {
     return window.localStorage.getItem('rr_region') || 'Madhya Pradesh';
@@ -101,24 +103,80 @@ export function HomePage() {
     },
   });
 
+  const handleLiveRefresh = async () => {
+    setRefreshingLive(true);
+    try {
+      const res = await apiFetch<{ skipped?: boolean; totalImported?: number }>(
+        '/articles/refresh-live',
+        { method: 'POST' }
+      );
+      if (!res.skipped && (res.totalImported ?? 0) > 0) {
+        await queryClient.invalidateQueries({ queryKey: ['articles'] });
+      }
+    } catch {
+      // Fall back to regular query refetch
+    } finally {
+      await Promise.all([refetchFeatured(), refetchLatest(), refetchTrending()]);
+      setRefreshingLive(false);
+    }
+  };
+
+  // Trigger silent background freshness check on initial mount
+  useEffect(() => {
+    apiFetch<{ skipped?: boolean; totalImported?: number }>('/articles/refresh-live', {
+      method: 'POST',
+    })
+      .then((res) => {
+        if (!res.skipped && (res.totalImported ?? 0) > 0) {
+          queryClient.invalidateQueries({ queryKey: ['articles'] });
+        }
+      })
+      .catch(() => {});
+  }, [queryClient]);
+
+  const featured = useMemo(() => featuredData?.items || [], [featuredData]);
+  const latest = useMemo(() => latestData?.items || [], [latestData]);
+  const trending = trendingData?.items || [];
+  const shorts = shortsData?.items || [];
+
+  // Deduplicate and order by newest publishedAt so today's live photo stories lead
+  const chronologicalPool = useMemo(() => {
+    const seen = new Set<string>();
+    const combined = [...featured, ...latest].filter((a) => {
+      if (seen.has(a._id)) return false;
+      seen.add(a._id);
+      return true;
+    });
+    return combined.sort(
+      (a, b) =>
+        new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime()
+    );
+  }, [featured, latest]);
+
+  // Dynamic Trending Topics from today's live stories
+  const trendingTopics = useMemo(() => {
+    const counts = new Map<string, number>();
+    latest.slice(0, 20).forEach((art) => {
+      (art.tags || []).forEach((tag) => {
+        const clean = tag.trim();
+        if (!clean || clean === 'live-wire' || clean.length < 3) return;
+        counts.set(clean, (counts.get(clean) || 0) + 1);
+      });
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 7)
+      .map(([tag]) => tag);
+  }, [latest]);
+
   if (loadingFeatured || loadingLatest) {
     return <HomeSkeleton />;
   }
 
-  const featured = featuredData?.items || [];
-  const latest = latestData?.items || [];
-  const trending = trendingData?.items || [];
-  const shorts = shortsData?.items || [];
-  const breakingItems = [...featured, ...latest].filter((a) => a.isBreaking);
-
-  // Broadsheet Front-Page Trio: Center Lead + Left 2 Photo Stories + Right 3 Text-Only Headlines
-  const leadStory = featured[0] || latest[0];
-  const usedIds = new Set(leadStory ? [leadStory._id] : []);
-  const pool = [...featured, ...latest].filter((a) => {
-    if (usedIds.has(a._id)) return false;
-    usedIds.add(a._id);
-    return true;
-  });
+  const breakingItems = chronologicalPool.filter((a) => a.isBreaking);
+  const leadStory =
+    chronologicalPool.find((a) => a.featuredImage?.startsWith('http')) || chronologicalPool[0];
+  const pool = chronologicalPool.filter((a) => a._id !== leadStory?._id);
 
   const leftPhotoStories = pool.slice(0, 2);
   const rightTextStories = pool.slice(2, 6);
@@ -152,33 +210,49 @@ export function HomePage() {
         />
       )}
 
-      {/* Live News Channel Ticker Status */}
-      <div className="max-w-7xl mx-auto px-4 pt-4 flex items-center justify-between text-[11.5px] text-[var(--rr-text-muted)]">
-        <div className="inline-flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-brand font-bold uppercase tracking-wider text-crimson">
-            <span className="w-2 h-2 rounded-full bg-crimson animate-pulse" aria-hidden="true" />
-            LIVE DESK
-          </span>
-          <span>
-            Updated{' '}
-            {new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }).format(dataUpdatedAt || Date.now())}
-          </span>
+      {/* Live News Channel Ticker & Dynamic Trending Topics */}
+      <div className="max-w-7xl mx-auto px-4 pt-4 space-y-2.5">
+        <div className="flex items-center justify-between text-[11.5px] text-[var(--rr-text-muted)]">
+          <div className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 font-brand font-bold uppercase tracking-wider text-crimson">
+              <span className="w-2 h-2 rounded-full bg-crimson animate-pulse" aria-hidden="true" />
+              LIVE DESK
+            </span>
+            <span>
+              Updated{' '}
+              {new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', {
+                hour: '2-digit',
+                minute: '2-digit',
+              }).format(dataUpdatedAt || Date.now())}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={refreshingLive}
+            onClick={handleLiveRefresh}
+            className="inline-flex items-center gap-1 hover:text-[var(--rr-text)] transition-colors disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3 h-3 ${fetchingLatest || refreshingLive ? 'animate-spin' : ''}`} />
+            {refreshingLive ? 'Updating...' : 'Refresh Feed'}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            refetchFeatured();
-            refetchLatest();
-            refetchTrending();
-          }}
-          className="inline-flex items-center gap-1 hover:text-[var(--rr-text)] transition-colors"
-        >
-          <RefreshCw className={`w-3 h-3 ${fetchingLatest ? 'animate-spin' : ''}`} />
-          Refresh Feed
-        </button>
+
+        {trendingTopics.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[var(--rr-border)] text-xs">
+            <span className="font-brand uppercase tracking-wider text-[10.5px] font-bold text-[#1970D8] shrink-0">
+              Trending:
+            </span>
+            {trendingTopics.map((topic) => (
+              <Link
+                key={topic}
+                to={`/search?q=${encodeURIComponent(topic)}`}
+                className="px-2 py-0.5 bg-[var(--rr-surface-muted)] hover:bg-[#1970D8] hover:text-white transition-colors whitespace-nowrap text-[11px]"
+              >
+                {topic}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* B. Broadsheet Front-Page Lead (Left 2 Photo Stories | Center Hero | Right Text Column) */}

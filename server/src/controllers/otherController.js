@@ -296,6 +296,11 @@ export const syncLiveNewsHandler = asyncHandler(async (_req, res) => {
   res.json({ success: true, ...result });
 });
 
+export const refreshLivePublicHandler = asyncHandler(async (_req, res) => {
+  const result = await syncLiveNewsChannel({ force: false, minIntervalMs: 5 * 60 * 1000 });
+  res.json({ success: true, ...result });
+});
+
 export const getSitemapXml = asyncHandler(async (_req, res) => {
   const baseUrl = env.clientUrl.replace(/\/$/, '');
   const [articles, categories] = await Promise.all([

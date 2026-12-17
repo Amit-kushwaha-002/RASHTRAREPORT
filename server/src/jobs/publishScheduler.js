@@ -47,7 +47,7 @@ export function startPublishScheduler(intervalMs = 30000) {
     syncLiveNewsChannel().catch((err) => {
       console.warn('[LiveSync] Periodic sync note:', err.message);
     });
-  }, 20 * 60 * 1000);
+  }, 10 * 60 * 1000);
   liveSyncTimer.unref();
 
   return timer;

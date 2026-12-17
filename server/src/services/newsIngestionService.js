@@ -109,7 +109,8 @@ export async function ingestFromNewsData({
     const item = rows[i];
     const cleanTitle = decodeHtmlEntities(stripHtml(item.title || '')).slice(0, 220);
     if (!cleanTitle || cleanTitle.length < 4) continue;
-    if (!item.image_url || !String(item.image_url).startsWith('http')) {
+    const cleanImgUrl = decodeHtmlEntities(String(item.image_url || '').trim());
+    if (!cleanImgUrl || !cleanImgUrl.startsWith('http')) {
       skipped.push(cleanTitle);
       continue;
     }
@@ -173,7 +174,7 @@ export async function ingestFromNewsData({
       tags: Array.isArray(item.keywords) && item.keywords.length > 0
         ? item.keywords.slice(0, 6)
         : [mappedSlug, 'live-wire'],
-      featuredImage: item.image_url,
+      featuredImage: cleanImgUrl,
       imageCaption: cleanTitle,
       imageCredit: item.source_name || item.source_id || 'NewsData Live Wire',
       sources: [
@@ -208,13 +209,33 @@ export async function ingestFromNewsData({
 
 let lastLiveSyncAt = 0;
 
-export async function syncLiveNewsChannel({ force = false } = {}) {
+export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 60 * 1000 } = {}) {
   if (!env.newsdataApiKey) return { skipped: true, reason: 'No NEWSDATA_API_KEY configured' };
   const now = Date.now();
-  if (!force && now - lastLiveSyncAt < 15 * 60 * 1000) {
+  if (!force && now - lastLiveSyncAt < minIntervalMs) {
     return { skipped: true, reason: 'Synced recently' };
   }
+
+  // Also check DB timestamp on cold start so restarts respect cooldown
+  if (!force && lastLiveSyncAt === 0) {
+    const latestWire = await Article.findOne({ subtitle: /Live Wire Dispatch/i })
+      .sort({ createdAt: -1 })
+      .select('createdAt')
+      .lean();
+    if (latestWire?.createdAt && now - new Date(latestWire.createdAt).getTime() < minIntervalMs) {
+      lastLiveSyncAt = new Date(latestWire.createdAt).getTime();
+      return { skipped: true, reason: 'Database already synced recently' };
+    }
+  }
+
   lastLiveSyncAt = now;
+
+  // Demote stale breaking flags (> 12h old) so Breaking Ticker stays fresh for today
+  const twelveHoursAgo = new Date(now - 12 * 60 * 60 * 1000);
+  await Article.updateMany(
+    { isBreaking: true, publishedAt: { $lt: twelveHoursAgo } },
+    { $set: { isBreaking: false } }
+  );
 
   const staffUser =
     (await User.findOne({ role: { $in: ['admin', 'editor'] } }).select('_id')) ||

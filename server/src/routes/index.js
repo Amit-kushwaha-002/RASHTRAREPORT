@@ -21,6 +21,7 @@ import {
   getNewsMap,
   getPublicSettings,
   ingestNewsHandler,
+  refreshLivePublicHandler,
   searchArticles,
   subscribeNewsletter,
   syncLiveNewsHandler,
@@ -79,6 +80,7 @@ router.post('/history', requireAuth, validate(historyUpdateSchema), recordHistor
 // Discovery, AI, Map, Newsletter
 router.get('/search', searchArticles);
 router.get('/news/map', getNewsMap);
+router.post('/articles/refresh-live', aiLimiter, refreshLivePublicHandler);
 router.post('/ai/ask', aiLimiter, validate(askAiSchema), askRashtraAi);
 router.post('/newsletter/subscribe', validate(newsletterSchema), subscribeNewsletter);
 
