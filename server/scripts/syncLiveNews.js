@@ -1,13 +1,13 @@
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { Article } from '../src/models/Article.js';
-import { syncLiveNewsChannel } from '../src/services/newsIngestionService.js';
+import { inferLocation, syncLiveNewsChannel } from '../src/services/newsIngestionService.js';
 
 async function run() {
   await connectDB();
 
   if (process.argv.includes('--normalize')) {
     await Article.updateMany({}, { $set: { views: 0 } });
-    const all = await Article.find().select('_id title featuredImage language').lean();
+    const all = await Article.find().select('_id title summary featuredImage language externalId location').lean();
     const hiIds = all
       .filter((a) => a.language === 'en' && /[\u0900-\u097F]/.test(a.title))
       .map((a) => a._id);
@@ -23,6 +23,12 @@ async function run() {
       }
       if (a.featuredImage?.includes('&amp;')) {
         updates.featuredImage = a.featuredImage.replace(/&amp;/g, '&');
+      }
+      if (a.externalId) {
+        const inferred = inferLocation(`${a.title} ${a.summary || ''}`, '');
+        if (inferred.city !== a.location?.city || inferred.country !== a.location?.country) {
+          updates.location = inferred;
+        }
       }
       if (Object.keys(updates).length > 0) {
         await Article.updateOne({ _id: a._id }, { $set: updates });

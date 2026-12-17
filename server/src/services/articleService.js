@@ -258,7 +258,9 @@ export async function getMapArticles(query = {}) {
   if (query.language && ['en', 'hi'].includes(query.language)) {
     filter.language = query.language;
   }
-  if (query.country) {
+  if (query.global === 'true') {
+    filter['location.country'] = { $ne: 'India' };
+  } else if (query.country) {
     filter['location.country'] = new RegExp(`^${escapeRegex(query.country)}$`, 'i');
   }
   if (query.state) {

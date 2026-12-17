@@ -23,17 +23,41 @@ const CITY_LOCATIONS = [
   { keywords: ['bhopal'], location: { country: 'India', state: 'Madhya Pradesh', city: 'Bhopal', lat: 23.2599, lng: 77.4126 } },
   { keywords: ['indore'], location: { country: 'India', state: 'Madhya Pradesh', city: 'Indore', lat: 22.7196, lng: 75.8577 } },
   { keywords: ['madhya pradesh', 'jabalpur', 'gwalior', 'ujjain'], location: { country: 'India', state: 'Madhya Pradesh', city: 'Bhopal', lat: 23.2599, lng: 77.4126 } },
-  { keywords: ['mumbai', 'maharashtra', 'pune', 'nagpur'], location: { country: 'India', state: 'Maharashtra', city: 'Mumbai', lat: 19.076, lng: 72.8777 } },
-  { keywords: ['bengaluru', 'bangalore', 'karnataka'], location: { country: 'India', state: 'Karnataka', city: 'Bengaluru', lat: 12.9716, lng: 77.5946 } },
-  { keywords: ['chennai', 'tamil nadu', 'madras'], location: { country: 'India', state: 'Tamil Nadu', city: 'Chennai', lat: 13.0827, lng: 80.2707 } },
-  { keywords: ['kolkata', 'west bengal', 'asansol'], location: { country: 'India', state: 'West Bengal', city: 'Kolkata', lat: 22.5726, lng: 88.3639 } },
+  { keywords: ['pune'], location: { country: 'India', state: 'Maharashtra', city: 'Pune', lat: 18.5204, lng: 73.8567 } },
+  { keywords: ['mumbai', 'maharashtra', 'nagpur'], location: { country: 'India', state: 'Maharashtra', city: 'Mumbai', lat: 19.076, lng: 72.8777 } },
+  { keywords: ['bengaluru', 'bangalore', 'karnataka', 'mysuru'], location: { country: 'India', state: 'Karnataka', city: 'Bengaluru', lat: 12.9716, lng: 77.5946 } },
+  { keywords: ['chennai', 'tamil nadu', 'madras', 'coimbatore', 'masinagudi'], location: { country: 'India', state: 'Tamil Nadu', city: 'Chennai', lat: 13.0827, lng: 80.2707 } },
+  { keywords: ['kolkata', 'west bengal', 'asansol', 'durgapur'], location: { country: 'India', state: 'West Bengal', city: 'Kolkata', lat: 22.5726, lng: 88.3639 } },
   { keywords: ['hyderabad', 'telangana'], location: { country: 'India', state: 'Telangana', city: 'Hyderabad', lat: 17.385, lng: 78.4867 } },
-  { keywords: ['ahmedabad', 'gujarat', 'surat'], location: { country: 'India', state: 'Gujarat', city: 'Ahmedabad', lat: 23.0225, lng: 72.5714 } },
-  { keywords: ['lucknow', 'uttar pradesh', 'noida', 'varanasi'], location: { country: 'India', state: 'Uttar Pradesh', city: 'Lucknow', lat: 26.8467, lng: 80.9462 } },
-  { keywords: ['jaipur', 'rajasthan'], location: { country: 'India', state: 'Rajasthan', city: 'Jaipur', lat: 26.9124, lng: 75.7873 } },
-  { keywords: ['guwahati', 'assam'], location: { country: 'India', state: 'Assam', city: 'Guwahati', lat: 26.1445, lng: 91.7362 } },
+  { keywords: ['andhra', 'visakhapatnam', 'vijayawada', 'amaravati'], location: { country: 'India', state: 'Andhra Pradesh', city: 'Visakhapatnam', lat: 17.6868, lng: 83.2185 } },
+  { keywords: ['kochi', 'thiruvananthapuram', 'kerala'], location: { country: 'India', state: 'Kerala', city: 'Kochi', lat: 9.9312, lng: 76.2673 } },
+  { keywords: ['ahmedabad', 'gujarat', 'surat', 'gandhinagar'], location: { country: 'India', state: 'Gujarat', city: 'Ahmedabad', lat: 23.0225, lng: 72.5714 } },
+  { keywords: ['varanasi'], location: { country: 'India', state: 'Uttar Pradesh', city: 'Varanasi', lat: 25.3176, lng: 82.9739 } },
+  { keywords: ['lucknow', 'uttar pradesh', 'noida', 'kanpur', 'agra'], location: { country: 'India', state: 'Uttar Pradesh', city: 'Lucknow', lat: 26.8467, lng: 80.9462 } },
+  { keywords: ['jaipur', 'rajasthan', 'udaipur', 'jodhpur'], location: { country: 'India', state: 'Rajasthan', city: 'Jaipur', lat: 26.9124, lng: 75.7873 } },
+  { keywords: ['patna', 'bihar'], location: { country: 'India', state: 'Bihar', city: 'Patna', lat: 25.5941, lng: 85.1376 } },
+  { keywords: ['chhattisgarh', 'raipur', 'bastar'], location: { country: 'India', state: 'Chhattisgarh', city: 'Raipur', lat: 21.2514, lng: 81.6296 } },
+  { keywords: ['odisha', 'bhubaneswar'], location: { country: 'India', state: 'Odisha', city: 'Bhubaneswar', lat: 20.2961, lng: 85.8245 } },
+  { keywords: ['guwahati', 'assam', 'northeast'], location: { country: 'India', state: 'Assam', city: 'Guwahati', lat: 26.1445, lng: 91.7362 } },
+  { keywords: ['chandigarh', 'punjab', 'haryana'], location: { country: 'India', state: 'Punjab', city: 'Chandigarh', lat: 30.7333, lng: 76.7794 } },
   { keywords: ['kashmir', 'jammu', 'srinagar'], location: { country: 'India', state: 'Jammu & Kashmir', city: 'Srinagar', lat: 34.0837, lng: 74.7973 } },
-  { keywords: ['delhi', 'new delhi', 'parliament', 'modi', 'murmu'], location: { country: 'India', state: 'Delhi', city: 'New Delhi', lat: 28.6139, lng: 77.209 } },
+  // Global hubs
+  { keywords: ['washington', 'miami', 'new york', 'trump', 'u.s.', 'united states', 'us '], location: { country: 'United States', state: 'DC', city: 'Washington', lat: 38.9072, lng: -77.0369 } },
+  { keywords: ['london', 'uk ', 'britain', 'british'], location: { country: 'United Kingdom', state: 'London', city: 'London', lat: 51.5072, lng: -0.1276 } },
+  { keywords: ['russia', 'moscow', 'putin', 'kremlin'], location: { country: 'Russia', state: 'Moscow', city: 'Moscow', lat: 55.7558, lng: 37.6173 } },
+  { keywords: ['ukraine', 'kyiv', 'zelensky'], location: { country: 'Ukraine', state: 'Kyiv', city: 'Kyiv', lat: 50.4501, lng: 30.5234 } },
+  { keywords: ['china', 'beijing', 'shanghai'], location: { country: 'China', state: 'Beijing', city: 'Beijing', lat: 39.9042, lng: 116.4074 } },
+  { keywords: ['south korea', 'seoul', 'korean'], location: { country: 'South Korea', state: 'Seoul', city: 'Seoul', lat: 37.5665, lng: 126.978 } },
+  { keywords: ['japan', 'tokyo'], location: { country: 'Japan', state: 'Tokyo', city: 'Tokyo', lat: 35.6762, lng: 139.6503 } },
+  { keywords: ['bangladesh', 'dhaka'], location: { country: 'Bangladesh', state: 'Dhaka', city: 'Dhaka', lat: 23.8103, lng: 90.4125 } },
+  { keywords: ['qatar', 'doha'], location: { country: 'Qatar', state: 'Doha', city: 'Doha', lat: 25.2854, lng: 51.531 } },
+  { keywords: ['dubai', 'uae', 'abu dhabi'], location: { country: 'UAE', state: 'Dubai', city: 'Dubai', lat: 25.2048, lng: 55.2708 } },
+  { keywords: ['venezuela', 'caracas'], location: { country: 'Venezuela', state: 'Caracas', city: 'Caracas', lat: 10.4806, lng: -66.9036 } },
+  { keywords: ['italy', 'italian', 'rome', 'meloni'], location: { country: 'Italy', state: 'Rome', city: 'Rome', lat: 41.9028, lng: 12.4964 } },
+  { keywords: ['france', 'paris'], location: { country: 'France', state: 'Paris', city: 'Paris', lat: 48.8566, lng: 2.3522 } },
+  { keywords: ['germany', 'berlin'], location: { country: 'Germany', state: 'Berlin', city: 'Berlin', lat: 52.52, lng: 13.405 } },
+  { keywords: ['singapore'], location: { country: 'Singapore', state: 'Singapore', city: 'Singapore', lat: 1.3521, lng: 103.8198 } },
+  { keywords: ['delhi', 'new delhi', 'parliament', 'modi', 'murmu', 'india'], location: { country: 'India', state: 'Delhi', city: 'New Delhi', lat: 28.6139, lng: 77.209 } },
 ];
 
 const ROTATING_FEEDS = [
@@ -50,7 +74,7 @@ const ROTATING_FEEDS = [
   { key: 'hindi-top', country: 'in', language: 'hi', category: 'top', limit: 10, markBreaking: true, markFeatured: true },
 ];
 
-function inferLocation(text = '', country = 'in') {
+export function inferLocation(text = '', country = 'in') {
   const lower = text.toLowerCase();
   for (const entry of CITY_LOCATIONS) {
     if (entry.keywords.some((kw) => lower.includes(kw))) {
