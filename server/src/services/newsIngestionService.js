@@ -36,6 +36,20 @@ const CITY_LOCATIONS = [
   { keywords: ['delhi', 'new delhi', 'parliament', 'modi', 'murmu'], location: { country: 'India', state: 'Delhi', city: 'New Delhi', lat: 28.6139, lng: 77.209 } },
 ];
 
+const ROTATING_FEEDS = [
+  { key: 'india-top', country: 'in', language: 'en', category: 'top', limit: 10, markBreaking: true, markFeatured: true },
+  { key: 'world', country: '', language: 'en', category: 'world', limit: 10, markFeatured: true },
+  { key: 'politics', country: 'in', language: 'en', category: 'politics', limit: 10, markFeatured: true },
+  { key: 'business', country: 'in', language: 'en', category: 'business', limit: 10, markFeatured: false },
+  { key: 'technology', country: 'in', language: 'en', category: 'technology', limit: 10, markFeatured: false },
+  { key: 'science', country: 'in', language: 'en', category: 'science', limit: 10, markFeatured: false },
+  { key: 'health', country: 'in', language: 'en', category: 'health', limit: 10, markFeatured: false },
+  { key: 'sports', country: 'in', language: 'en', category: 'sports', limit: 10, markFeatured: false },
+  { key: 'entertainment', country: 'in', language: 'en', category: 'entertainment', limit: 10, markFeatured: false },
+  { key: 'mp', country: 'in', language: 'en', q: 'Madhya Pradesh OR Bhopal OR Indore', limit: 10, forceCategorySlug: 'madhya-pradesh' },
+  { key: 'hindi-top', country: 'in', language: 'hi', category: 'top', limit: 10, markBreaking: true, markFeatured: true },
+];
+
 function inferLocation(text = '', country = 'in') {
   const lower = text.toLowerCase();
   for (const entry of CITY_LOCATIONS) {
@@ -73,6 +87,7 @@ export async function ingestFromNewsData({
   language = 'en',
   category = '',
   q = '',
+  page = '',
   limit = 10,
   autoPublish = false,
   markBreaking = false,
@@ -91,8 +106,14 @@ export async function ingestFromNewsData({
   if (country) params.set('country', country);
   if (category) params.set('category', category);
   if (q) params.set('q', q);
+  if (page) params.set('page', page);
 
   const response = await fetch(`https://newsdata.io/api/1/latest?${params.toString()}`);
+  if (response.status === 429) {
+    const err = new ApiError(429, 'Upstream NewsData rate limit reached');
+    err.isRateLimit = true;
+    throw err;
+  }
   if (!response.ok) {
     throw new ApiError(502, `Upstream NewsData API returned status ${response.status}`);
   }
@@ -146,7 +167,8 @@ export async function ingestFromNewsData({
     const hasFullContent = Boolean(rawBody && !rawBody.includes('ONLY AVAILABLE IN PAID PLANS'));
 
     const sourceName = item.source_name || item.source_id || 'NewsData Wire';
-    const creator = Array.isArray(item.creator) && item.creator.length > 0 ? item.creator.join(', ') : sourceName;
+    const creator =
+      Array.isArray(item.creator) && item.creator.length > 0 ? item.creator.join(', ') : sourceName;
     const rawTags = [
       ...(Array.isArray(item.keywords) ? item.keywords : []),
       ...(Array.isArray(item.ai_tag) ? item.ai_tag : []),
@@ -251,14 +273,20 @@ export async function ingestFromNewsData({
     fetched: rows.length,
     importedCount: created.length,
     skippedCount: skipped.length,
+    nextPage: data?.nextPage || '',
     imported: created,
   };
 }
 
 let lastLiveSyncAt = 0;
+let lastRotatingTickAt = 0;
+let feedCursor = 0;
+let rateLimitedUntil = 0;
+const nextPageByFeed = new Map();
 
 export async function getLiveSyncStatus() {
-  const [liveCount, latestWire] = await Promise.all([
+  const [totalPublishedCount, liveCount, latestWire] = await Promise.all([
+    Article.countDocuments({ status: 'published' }),
     Article.countDocuments({ externalId: { $exists: true, $ne: '' } }),
     Article.findOne({ subtitle: /Live Wire Dispatch/i })
       .sort({ createdAt: -1 })
@@ -268,15 +296,88 @@ export async function getLiveSyncStatus() {
 
   return {
     configured: Boolean(env.newsdataApiKey),
+    totalPublishedCount,
     liveArticlesCount: liveCount,
     lastSyncedAt: latestWire?.createdAt || (lastLiveSyncAt ? new Date(lastLiveSyncAt) : null),
+    nextFeed: ROTATING_FEEDS[feedCursor % ROTATING_FEEDS.length]?.key || 'india-top',
+    rateLimitedUntil: rateLimitedUntil > Date.now() ? new Date(rateLimitedUntil) : null,
     latestHeadline: latestWire?.title || null,
   };
+}
+
+async function demoteStaleBreaking() {
+  const twelveHoursAgo = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  await Article.updateMany(
+    { isBreaking: true, publishedAt: { $lt: twelveHoursAgo } },
+    { $set: { isBreaking: false } }
+  );
+}
+
+/**
+ * Fetches 1 rotating NewsData feed per minute (with nextPage pagination fallback)
+ * so new stories stream continuously without burning daily API quota on every tick.
+ */
+export async function syncNextRotatingFeed({ minIntervalMs = 55 * 1000 } = {}) {
+  if (!env.newsdataApiKey) return { skipped: true, reason: 'No NEWSDATA_API_KEY configured' };
+  const now = Date.now();
+  if (now < rateLimitedUntil) {
+    return { skipped: true, reason: 'NewsData API rate-limit backoff active' };
+  }
+  if (now - lastRotatingTickAt < minIntervalMs) {
+    return { skipped: true, reason: 'Polled within last minute' };
+  }
+  lastRotatingTickAt = now;
+
+  const staffUser =
+    (await User.findOne({ role: { $in: ['admin', 'editor'] } }).select('_id')) ||
+    (await User.findOne().select('_id'));
+  if (!staffUser) return { skipped: true, reason: 'No user found to attribute wire imports' };
+
+  await demoteStaleBreaking();
+
+  const feed = ROTATING_FEEDS[feedCursor % ROTATING_FEEDS.length];
+  feedCursor = (feedCursor + 1) % ROTATING_FEEDS.length;
+
+  const pageToken = nextPageByFeed.get(feed.key) || '';
+
+  try {
+    const res = await ingestFromNewsData({
+      actorId: staffUser._id,
+      autoPublish: true,
+      page: pageToken,
+      ...feed,
+    });
+
+    // If top page had 0 new items and NewsData returned a nextPage token, advance deeper next round;
+    // otherwise reset to fresh top stories for the next cycle.
+    if (res.importedCount === 0 && res.nextPage) {
+      nextPageByFeed.set(feed.key, res.nextPage);
+    } else {
+      nextPageByFeed.delete(feed.key);
+    }
+
+    lastLiveSyncAt = Date.now();
+    return {
+      skipped: false,
+      feed: feed.key,
+      importedCount: res.importedCount,
+      syncedAt: new Date(lastLiveSyncAt).toISOString(),
+    };
+  } catch (err) {
+    if (err.isRateLimit || err.statusCode === 429) {
+      rateLimitedUntil = Date.now() + 15 * 60 * 1000;
+      return { skipped: true, reason: 'Upstream rate limit hit; backing off 15 minutes' };
+    }
+    throw err;
+  }
 }
 
 export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 60 * 1000 } = {}) {
   if (!env.newsdataApiKey) return { skipped: true, reason: 'No NEWSDATA_API_KEY configured' };
   const now = Date.now();
+  if (now < rateLimitedUntil) {
+    return { skipped: true, reason: 'NewsData API rate-limit backoff active' };
+  }
   if (!force && now - lastLiveSyncAt < minIntervalMs) {
     return { skipped: true, reason: 'Synced recently' };
   }
@@ -293,35 +394,15 @@ export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 
   }
 
   lastLiveSyncAt = now;
-
-  // Demote stale breaking flags (> 12h old) so Breaking Ticker stays fresh for today
-  const twelveHoursAgo = new Date(now - 12 * 60 * 60 * 1000);
-  await Article.updateMany(
-    { isBreaking: true, publishedAt: { $lt: twelveHoursAgo } },
-    { $set: { isBreaking: false } }
-  );
+  await demoteStaleBreaking();
 
   const staffUser =
     (await User.findOne({ role: { $in: ['admin', 'editor'] } }).select('_id')) ||
     (await User.findOne().select('_id'));
   if (!staffUser) return { skipped: true, reason: 'No user found to attribute wire imports' };
 
-  const feeds = [
-    { country: 'in', language: 'en', category: 'top', limit: 8, markBreaking: true, markFeatured: true },
-    { country: 'in', language: 'en', category: 'politics', limit: 5, markFeatured: true },
-    { country: 'in', language: 'en', category: 'business', limit: 5, markFeatured: false },
-    { country: 'in', language: 'en', category: 'technology', limit: 5, markFeatured: false },
-    { country: 'in', language: 'en', category: 'science', limit: 4, markFeatured: false },
-    { country: 'in', language: 'en', category: 'health', limit: 4, markFeatured: false },
-    { country: 'in', language: 'en', category: 'sports', limit: 4, markFeatured: false },
-    { country: 'in', language: 'en', category: 'entertainment', limit: 4, markFeatured: false },
-    { country: 'in', language: 'en', q: 'Madhya Pradesh OR Bhopal OR Indore', limit: 4, forceCategorySlug: 'madhya-pradesh' },
-    { country: '', language: 'en', category: 'world', limit: 5, markFeatured: true },
-    { country: 'in', language: 'hi', category: 'top', limit: 6, markBreaking: true, markFeatured: true },
-  ];
-
   let totalImported = 0;
-  for (const feed of feeds) {
+  for (const feed of ROTATING_FEEDS) {
     try {
       const res = await ingestFromNewsData({
         actorId: staffUser._id,
@@ -330,7 +411,11 @@ export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 
       });
       totalImported += res.importedCount;
     } catch (err) {
-      console.warn(`[LiveSync] Feed (${feed.category || feed.q}/${feed.language}) skipped:`, err.message);
+      if (err.isRateLimit || err.statusCode === 429) {
+        rateLimitedUntil = Date.now() + 15 * 60 * 1000;
+        break;
+      }
+      console.warn(`[LiveSync] Feed (${feed.key}) skipped:`, err.message);
     }
   }
 

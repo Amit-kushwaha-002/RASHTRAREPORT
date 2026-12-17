@@ -1,5 +1,5 @@
 import { Article } from '../models/Article.js';
-import { syncLiveNewsChannel } from '../services/newsIngestionService.js';
+import { syncLiveNewsChannel, syncNextRotatingFeed } from '../services/newsIngestionService.js';
 
 export async function runScheduledPublications() {
   const now = new Date();
@@ -35,7 +35,7 @@ export function startPublishScheduler(intervalMs = 30000) {
   }, intervalMs);
   timer.unref();
 
-  // Trigger initial live news sync shortly after startup & every 20 minutes
+  // Initial sync shortly after startup (respects 10-min DB cooldown)
   const initialSync = setTimeout(() => {
     syncLiveNewsChannel().catch((err) => {
       console.warn('[LiveSync] Startup sync note:', err.message);
@@ -43,12 +43,19 @@ export function startPublishScheduler(intervalMs = 30000) {
   }, 3000);
   initialSync.unref();
 
-  const liveSyncTimer = setInterval(() => {
-    syncLiveNewsChannel().catch((err) => {
-      console.warn('[LiveSync] Periodic sync note:', err.message);
-    });
-  }, 10 * 60 * 1000);
-  liveSyncTimer.unref();
+  // Continuous 1-minute rotating feed poll for endless live news updates
+  const perMinutePoll = setInterval(() => {
+    syncNextRotatingFeed()
+      .then((res) => {
+        if (!res.skipped && res.importedCount > 0) {
+          console.log(`[LiveWire] +${res.importedCount} new stories from feed "${res.feed}"`);
+        }
+      })
+      .catch((err) => {
+        console.warn('[LiveWire] Minute poll note:', err.message);
+      });
+  }, 60 * 1000);
+  perMinutePoll.unref();
 
   return timer;
 }

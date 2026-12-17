@@ -16,6 +16,7 @@ import {
   getLiveSyncStatus,
   ingestFromNewsData,
   syncLiveNewsChannel,
+  syncNextRotatingFeed,
 } from '../services/newsIngestionService.js';
 import { ApiError, asyncHandler } from '../utils/apiError.js';
 
@@ -303,7 +304,7 @@ export const syncLiveNewsHandler = asyncHandler(async (_req, res) => {
 });
 
 export const refreshLivePublicHandler = asyncHandler(async (_req, res) => {
-  const result = await syncLiveNewsChannel({ force: false, minIntervalMs: 5 * 60 * 1000 });
+  const result = await syncNextRotatingFeed({ minIntervalMs: 45 * 1000 });
   res.json({ success: true, ...result });
 });
 

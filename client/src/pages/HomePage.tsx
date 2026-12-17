@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MapPin, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '@/services/api';
-import { Article, SiteSettings } from '@/types';
+import { Article, Pagination, SiteSettings } from '@/types';
 import { formatRelativeTime, getCategoryLabel } from '@/utils/format';
 import { EditorialImage } from '@/components/common/EditorialImage';
 import { SeoHead } from '@/components/common/SeoHead';
@@ -45,7 +45,7 @@ export function HomePage() {
   const queryClient = useQueryClient();
   const lang = i18n.language === 'hi' ? 'hi' : 'en';
   const [refreshingLive, setRefreshingLive] = useState(false);
-  const [exploreTab, setExploreTab] = useState<(typeof EXPLORE_TABS)[number]['id']>('top');
+  const [exploreTab, setExploreTab] = useState<(typeof EXPLORE_TABS)[number]['id']>('latest');
   const [selectedRegion, setSelectedRegion] = useState<string>(() => {
     return window.localStorage.getItem('rr_region') || 'Madhya Pradesh';
   });
@@ -62,7 +62,7 @@ export function HomePage() {
   } = useQuery({
     queryKey: ['articles', 'featured', lang],
     queryFn: () => apiFetch<{ items: Article[] }>(`/articles/featured?language=${lang}&limit=8`),
-    refetchInterval: 120 * 1000,
+    refetchInterval: 60 * 1000,
   });
 
   const {
@@ -74,43 +74,74 @@ export function HomePage() {
   } = useQuery({
     queryKey: ['articles', 'latest', lang],
     queryFn: () => apiFetch<{ items: Article[] }>(`/articles/latest?language=${lang}&limit=48`),
-    refetchInterval: 120 * 1000,
+    refetchInterval: 60 * 1000,
   });
 
   const { data: trendingData, refetch: refetchTrending } = useQuery({
     queryKey: ['articles', 'trending', lang],
     queryFn: () => apiFetch<{ items: Article[] }>(`/articles/trending?language=${lang}&limit=8`),
-    refetchInterval: 120 * 1000,
+    refetchInterval: 60 * 1000,
   });
 
   const { data: shortsData } = useQuery({
     queryKey: ['articles', 'shorts', lang],
     queryFn: () => apiFetch<{ items: Article[] }>(`/articles/shorts?language=${lang}&limit=10`),
-    refetchInterval: 120 * 1000,
+    refetchInterval: 60 * 1000,
   });
 
-  const { data: exploreData, isLoading: loadingExplore } = useQuery({
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  const {
+    data: explorePages,
+    isLoading: loadingExplore,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ['articles', 'explore', exploreTab, selectedRegion, lang],
-    queryFn: () => {
-      const base = `/articles?language=${lang}&limit=8`;
-      if (exploreTab === 'top') return apiFetch<{ items: Article[] }>(`${base}&featured=true`);
-      if (exploreTab === 'latest') return apiFetch<{ items: Article[] }>(`${base}&sort=latest`);
-      if (exploreTab === 'explained') return apiFetch<{ items: Article[] }>(`${base}&explained=true`);
-      if (exploreTab === 'shorts') return apiFetch<{ items: Article[] }>(`${base}&isShort=true`);
-      if (exploreTab === 'visual') return apiFetch<{ items: Article[] }>(`${base}&isVisualStory=true`);
-      if (exploreTab === 'trending') return apiFetch<{ items: Article[] }>(`${base}&sort=trending`);
-      return apiFetch<{ items: Article[] }>(`${base}&region=${encodeURIComponent(selectedRegion)}`);
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const base = `/articles?language=${lang}&limit=8&page=${pageParam}`;
+      if (exploreTab === 'top') return apiFetch<{ items: Article[]; pagination: Pagination }>(`${base}&featured=true`);
+      if (exploreTab === 'latest') return apiFetch<{ items: Article[]; pagination: Pagination }>(`${base}&sort=latest`);
+      if (exploreTab === 'explained') return apiFetch<{ items: Article[]; pagination: Pagination }>(`${base}&explained=true`);
+      if (exploreTab === 'shorts') return apiFetch<{ items: Article[]; pagination: Pagination }>(`${base}&isShort=true`);
+      if (exploreTab === 'visual') return apiFetch<{ items: Article[]; pagination: Pagination }>(`${base}&isVisualStory=true`);
+      if (exploreTab === 'trending') return apiFetch<{ items: Article[]; pagination: Pagination }>(`${base}&sort=trending`);
+      return apiFetch<{ items: Article[]; pagination: Pagination }>(
+        `${base}&region=${encodeURIComponent(selectedRegion)}`
+      );
     },
+    getNextPageParam: (lastPage) =>
+      lastPage.pagination && lastPage.pagination.page < lastPage.pagination.pages
+        ? lastPage.pagination.page + 1
+        : undefined,
   });
+
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !hasNextPage || isFetchingNextPage) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          fetchNextPage();
+        }
+      },
+      { rootMargin: '200px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const handleLiveRefresh = async () => {
     setRefreshingLive(true);
     try {
-      const res = await apiFetch<{ skipped?: boolean; totalImported?: number }>(
-        '/articles/refresh-live',
-        { method: 'POST' }
-      );
-      if (!res.skipped && (res.totalImported ?? 0) > 0) {
+      const res = await apiFetch<{
+        skipped?: boolean;
+        importedCount?: number;
+        totalImported?: number;
+      }>('/articles/refresh-live', { method: 'POST' });
+      if (!res.skipped && (res.importedCount ?? res.totalImported ?? 0) > 0) {
         await queryClient.invalidateQueries({ queryKey: ['articles'] });
       }
     } catch {
@@ -123,11 +154,12 @@ export function HomePage() {
 
   // Trigger silent background freshness check on initial mount
   useEffect(() => {
-    apiFetch<{ skipped?: boolean; totalImported?: number }>('/articles/refresh-live', {
-      method: 'POST',
-    })
+    apiFetch<{ skipped?: boolean; importedCount?: number; totalImported?: number }>(
+      '/articles/refresh-live',
+      { method: 'POST' }
+    )
       .then((res) => {
-        if (!res.skipped && (res.totalImported ?? 0) > 0) {
+        if (!res.skipped && (res.importedCount ?? res.totalImported ?? 0) > 0) {
           queryClient.invalidateQueries({ queryKey: ['articles'] });
         }
       })
@@ -381,14 +413,29 @@ export function HomePage() {
               <div key={n} className="h-64 bg-[var(--rr-surface-muted)] animate-pulse" />
             ))}
           </div>
-        ) : (exploreData?.items || []).length === 0 ? (
+        ) : !explorePages?.pages.some((p) => p.items.length > 0) ? (
           <p className="text-sm text-[var(--rr-text-muted)] py-8">{t('common.noResults')}</p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8">
-            {(exploreData?.items || []).slice(0, 8).map((item) => (
-              <ArticleCard key={item._id} article={item} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8">
+              {explorePages.pages.flatMap((p) => p.items).map((item) => (
+                <ArticleCard key={item._id} article={item} />
+              ))}
+            </div>
+
+            {hasNextPage && (
+              <div ref={loadMoreRef} className="mt-8 flex justify-center">
+                <button
+                  type="button"
+                  disabled={isFetchingNextPage}
+                  onClick={() => fetchNextPage()}
+                  className="px-6 py-2.5 border border-[var(--rr-border-strong)] text-xs font-brand font-semibold uppercase tracking-wider hover:bg-[var(--rr-text)] hover:text-[var(--rr-bg)] transition-colors disabled:opacity-50"
+                >
+                  {isFetchingNextPage ? t('common.loading') : 'Load More Stories'}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
 
