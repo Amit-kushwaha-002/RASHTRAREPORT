@@ -304,7 +304,13 @@ export const syncLiveNewsHandler = asyncHandler(async (_req, res) => {
 });
 
 export const refreshLivePublicHandler = asyncHandler(async (_req, res) => {
-  const result = await syncNextRotatingFeed({ minIntervalMs: 45 * 1000 });
+  // Race upstream NewsData call against a 450ms budget so user clicks stay sub-second
+  const syncPromise = syncNextRotatingFeed({ minIntervalMs: 45 * 1000 });
+  const timeoutPromise = new Promise((resolve) =>
+    setTimeout(() => resolve({ syncingInBackground: true }), 450)
+  );
+  const result = await Promise.race([syncPromise, timeoutPromise]);
+  syncPromise.catch(() => {});
   res.json({ success: true, ...result });
 });
 

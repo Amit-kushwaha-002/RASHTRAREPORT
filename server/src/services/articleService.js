@@ -2,13 +2,24 @@ import { Article } from '../models/Article.js';
 import { Category } from '../models/Category.js';
 import { Bookmark } from '../models/Bookmark.js';
 import { Like } from '../models/Like.js';
+import { SiteSettings } from '../models/SiteSettings.js';
 import { ApiError } from '../utils/apiError.js';
 import { estimateReadingTime, sanitizeArticleHtml, slugify } from '../utils/sanitize.js';
 
 const PUBLIC_POPULATE = [
   { path: 'category', select: 'name nameHi slug' },
-  { path: 'author', select: 'name avatar bio role' },
+  { path: 'author', select: 'name avatar' },
 ];
+
+const LIST_PROJECTION =
+  'title slug subtitle summary whyItMatters featuredImage category author tags readingTime views likesCount publishedAt language isFeatured isBreaking isShort isVisualStory location.city location.state location.country explanation.whatHappened explanation.whyItMatters';
+
+const homeBundleCache = new Map();
+const CACHE_TTL_MS = 15 * 1000;
+
+export function invalidateArticleCache() {
+  homeBundleCache.clear();
+}
 
 async function generateUniqueSlug(baseTitle, excludeId = null) {
   let base = slugify(baseTitle) || `story-${Date.now()}`;
@@ -87,7 +98,7 @@ export async function listPublishedArticles(query = {}, viewerUserId = null) {
 
   const [rawItems, total] = await Promise.all([
     Article.find(filter)
-      .select('-content')
+      .select(LIST_PROJECTION)
       .populate(PUBLIC_POPULATE)
       .sort(sortObj)
       .skip(skip)
@@ -316,7 +327,9 @@ export async function createArticle(data, actor) {
     scheduledAt,
   });
 
-  return Article.findById(article._id).populate(PUBLIC_POPULATE);
+  const populated = await Article.findById(article._id).populate(PUBLIC_POPULATE);
+  invalidateArticleCache();
+  return populated;
 }
 
 export async function updateArticle(id, data, actor) {
@@ -359,7 +372,50 @@ export async function updateArticle(id, data, actor) {
   Object.assign(article, data);
   await article.save();
 
-  return Article.findById(article._id).populate(PUBLIC_POPULATE);
+  const populated = await Article.findById(article._id).populate(PUBLIC_POPULATE);
+  invalidateArticleCache();
+  return populated;
+}
+
+export async function getHomeBundle(language = 'en') {
+  const lang = language === 'hi' ? 'hi' : 'en';
+  const cached = homeBundleCache.get(lang);
+  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  const baseFilter = { status: 'published', language: lang };
+  const [featured, latest, trending, shorts, settings] = await Promise.all([
+    Article.find({ ...baseFilter, isFeatured: true })
+      .select(LIST_PROJECTION)
+      .populate(PUBLIC_POPULATE)
+      .sort({ publishedAt: -1 })
+      .limit(8)
+      .lean(),
+    Article.find(baseFilter)
+      .select(LIST_PROJECTION)
+      .populate(PUBLIC_POPULATE)
+      .sort({ publishedAt: -1 })
+      .limit(32)
+      .lean(),
+    Article.find(baseFilter)
+      .select('title slug category views publishedAt readingTime language')
+      .populate('category', 'name nameHi slug')
+      .sort({ views: -1, publishedAt: -1 })
+      .limit(6)
+      .lean(),
+    Article.find({ ...baseFilter, isShort: true })
+      .select('title slug featuredImage category readingTime publishedAt language')
+      .populate('category', 'name nameHi slug')
+      .sort({ publishedAt: -1 })
+      .limit(8)
+      .lean(),
+    SiteSettings.findOne().lean(),
+  ]);
+
+  const data = { featured, latest, trending, shorts, settings };
+  homeBundleCache.set(lang, { ts: Date.now(), data });
+  return data;
 }
 
 function escapeRegex(str) {

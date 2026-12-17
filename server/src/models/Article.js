@@ -111,6 +111,9 @@ articleSchema.index(
 );
 
 articleSchema.index({ status: 1, publishedAt: -1 });
+articleSchema.index({ status: 1, language: 1, publishedAt: -1 });
+articleSchema.index({ status: 1, language: 1, isFeatured: 1, publishedAt: -1 });
+articleSchema.index({ status: 1, language: 1, views: -1, publishedAt: -1 });
 articleSchema.index({ status: 1, isShort: 1, publishedAt: -1 });
 articleSchema.index({ status: 1, category: 1, publishedAt: -1 });
 articleSchema.index({ 'location.country': 1, 'location.state': 1 });

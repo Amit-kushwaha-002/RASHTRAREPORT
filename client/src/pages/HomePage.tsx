@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MapPin, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -50,42 +50,23 @@ export function HomePage() {
     return window.localStorage.getItem('rr_region') || 'Madhya Pradesh';
   });
 
-  const { data: settingsData } = useQuery({
-    queryKey: ['settings'],
-    queryFn: () => apiFetch<{ settings: SiteSettings }>('/settings'),
-  });
-
   const {
-    data: featuredData,
-    isLoading: loadingFeatured,
-    refetch: refetchFeatured,
-  } = useQuery({
-    queryKey: ['articles', 'featured', lang],
-    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/featured?language=${lang}&limit=8`),
-    refetchInterval: 60 * 1000,
-  });
-
-  const {
-    data: latestData,
-    isLoading: loadingLatest,
+    data: bundleData,
+    isLoading: loadingBundle,
     dataUpdatedAt,
     isFetching: fetchingLatest,
-    refetch: refetchLatest,
+    refetch: refetchBundle,
   } = useQuery({
-    queryKey: ['articles', 'latest', lang],
-    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/latest?language=${lang}&limit=48`),
-    refetchInterval: 60 * 1000,
-  });
-
-  const { data: trendingData, refetch: refetchTrending } = useQuery({
-    queryKey: ['articles', 'trending', lang],
-    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/trending?language=${lang}&limit=8`),
-    refetchInterval: 60 * 1000,
-  });
-
-  const { data: shortsData } = useQuery({
-    queryKey: ['articles', 'shorts', lang],
-    queryFn: () => apiFetch<{ items: Article[] }>(`/articles/shorts?language=${lang}&limit=10`),
+    queryKey: ['articles', 'home-bundle', lang],
+    queryFn: () =>
+      apiFetch<{
+        featured: Article[];
+        latest: Article[];
+        trending: Article[];
+        shorts: Article[];
+        settings: SiteSettings | null;
+      }>(`/articles/home-bundle?language=${lang}`),
+    placeholderData: keepPreviousData,
     refetchInterval: 60 * 1000,
   });
 
@@ -138,38 +119,50 @@ export function HomePage() {
     try {
       const res = await apiFetch<{
         skipped?: boolean;
+        syncingInBackground?: boolean;
         importedCount?: number;
         totalImported?: number;
       }>('/articles/refresh-live', { method: 'POST' });
-      if (!res.skipped && (res.importedCount ?? res.totalImported ?? 0) > 0) {
-        await queryClient.invalidateQueries({ queryKey: ['articles'] });
+
+      await Promise.all([
+        refetchBundle(),
+        queryClient.invalidateQueries({ queryKey: ['articles', 'explore'] }),
+      ]);
+
+      if (res.syncingInBackground) {
+        setTimeout(() => {
+          refetchBundle();
+          queryClient.invalidateQueries({ queryKey: ['articles', 'explore'] });
+        }, 3000);
       }
     } catch {
-      // Fall back to regular query refetch
+      await refetchBundle();
     } finally {
-      await Promise.all([refetchFeatured(), refetchLatest(), refetchTrending()]);
       setRefreshingLive(false);
     }
   };
 
   // Trigger silent background freshness check on initial mount
   useEffect(() => {
-    apiFetch<{ skipped?: boolean; importedCount?: number; totalImported?: number }>(
+    apiFetch<{ skipped?: boolean; syncingInBackground?: boolean; importedCount?: number }>(
       '/articles/refresh-live',
       { method: 'POST' }
     )
       .then((res) => {
-        if (!res.skipped && (res.importedCount ?? res.totalImported ?? 0) > 0) {
+        if (!res.skipped && (res.importedCount ?? 0) > 0) {
           queryClient.invalidateQueries({ queryKey: ['articles'] });
+        } else if (res.syncingInBackground) {
+          setTimeout(() => queryClient.invalidateQueries({ queryKey: ['articles'] }), 3500);
         }
       })
       .catch(() => {});
   }, [queryClient]);
 
-  const featured = useMemo(() => featuredData?.items || [], [featuredData]);
-  const latest = useMemo(() => latestData?.items || [], [latestData]);
-  const trending = trendingData?.items || [];
-  const shorts = shortsData?.items || [];
+  const featured = useMemo(() => bundleData?.featured || [], [bundleData]);
+  const latest = useMemo(() => bundleData?.latest || [], [bundleData]);
+  const trending = bundleData?.trending || [];
+  const shorts = bundleData?.shorts || [];
+  const settings = bundleData?.settings;
 
   // Deduplicate and order by newest publishedAt so today's live photo stories lead
   const chronologicalPool = useMemo(() => {
@@ -201,7 +194,7 @@ export function HomePage() {
       .map(([tag]) => tag);
   }, [latest]);
 
-  if (loadingFeatured || loadingLatest) {
+  if (loadingBundle && !bundleData) {
     return <HomeSkeleton />;
   }
 
@@ -224,7 +217,6 @@ export function HomePage() {
 
   const visualStories = latest.filter((a) => a.isVisualStory).slice(0, 4);
   const explainedStories = latest.filter((a) => a.explanation?.whatHappened).slice(0, 3);
-  const settings = settingsData?.settings;
 
   return (
     <>

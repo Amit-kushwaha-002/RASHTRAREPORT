@@ -3,6 +3,7 @@ import { Article } from '../models/Article.js';
 import { Category } from '../models/Category.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/apiError.js';
+import { invalidateArticleCache } from './articleService.js';
 import { estimateReadingTime, sanitizeArticleHtml, slugify, stripHtml } from '../utils/sanitize.js';
 
 const CATEGORY_MAP = {
@@ -291,6 +292,10 @@ export async function ingestFromNewsData({
     });
 
     created.push({ id: doc._id, title: doc.title, slug: doc.slug, status: doc.status });
+  }
+
+  if (created.length > 0) {
+    invalidateArticleCache();
   }
 
   return {

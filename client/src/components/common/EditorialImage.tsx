@@ -28,11 +28,12 @@ export function EditorialImage({
       src={imgSrc}
       alt={alt}
       loading={loading}
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => {
         if (imgSrc !== fallback) setImgSrc(fallback);
       }}
-      className={className}
+      className={`bg-[var(--rr-surface-muted)] ${className}`}
     />
   );
 }

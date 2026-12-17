@@ -4,6 +4,7 @@ import {
   deleteArticleHandler,
   getArticles,
   getFeaturedArticles,
+  getHomeBundleHandler,
   getLatestArticles,
   getShortsArticles,
   getSingleArticle,
@@ -17,6 +18,7 @@ import { createArticleSchema, updateArticleSchema } from '../validators/articleV
 const router = Router();
 
 router.get('/', optionalAuth, getArticles);
+router.get('/home-bundle', getHomeBundleHandler);
 router.get('/featured', optionalAuth, getFeaturedArticles);
 router.get('/latest', optionalAuth, getLatestArticles);
 router.get('/trending', optionalAuth, getTrendingArticles);
