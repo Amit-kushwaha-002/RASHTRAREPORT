@@ -4,6 +4,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
+import { connectDB } from './config/db.js';
 import { env } from './config/env.js';
 import { verifyCsrf } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -14,6 +15,22 @@ import apiRoutes from './routes/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDir = path.resolve(__dirname, '../uploads');
+
+async function ensureDbConnected(req, res, next) {
+  if (env.isProd && !env.hasValidProdConfig) {
+    return res.status(503).json({
+      success: false,
+      message:
+        'Server production environment is incomplete. Set MONGODB_URI and JWT_SECRET (24+ chars).',
+    });
+  }
+  try {
+    await connectDB();
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
 
 export function createApp() {
   const app = express();
@@ -26,11 +43,18 @@ export function createApp() {
     })
   );
 
-  const allowedOrigins = env.clientUrl.split(',').map((o) => o.trim());
+  const allowedOrigins = [
+    ...env.clientUrl.split(',').map((o) => o.trim()).filter(Boolean),
+    ...(env.vercelUrl ? [env.vercelUrl] : []),
+  ];
+
   app.use(
     cors({
       origin: (origin, callback) => {
         if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        if (env.isVercel && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) {
           return callback(null, true);
         }
         return callback(new Error('Origin not allowed by CORS'));
@@ -46,9 +70,11 @@ export function createApp() {
   app.use(noSqlSanitize);
   app.use(verifyCsrf);
 
-  app.use('/uploads', express.static(uploadsDir));
-  app.get('/sitemap.xml', getSitemapXml);
-  app.use('/api', apiRoutes);
+  if (!env.isVercel) {
+    app.use('/uploads', express.static(uploadsDir));
+  }
+  app.get('/sitemap.xml', ensureDbConnected, getSitemapXml);
+  app.use('/api', ensureDbConnected, apiRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

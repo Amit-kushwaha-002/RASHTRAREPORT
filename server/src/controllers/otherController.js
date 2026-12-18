@@ -88,6 +88,13 @@ export const uploadMedia = asyncHandler(async (req, res) => {
     return res.status(201).json({ success: true, media, storage: 'cloudinary' });
   }
 
+  if (!isCloudinaryConfigured && env.isVercel) {
+    throw new ApiError(
+      400,
+      'Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET for image uploads in Vercel deployment.'
+    );
+  }
+
   if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
