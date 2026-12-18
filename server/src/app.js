@@ -73,6 +73,14 @@ export function createApp() {
   if (!env.isVercel) {
     app.use('/uploads', express.static(uploadsDir));
   }
+  app.get('/', (_req, res) => {
+    res.json({
+      service: 'RASHTRAREPORT API',
+      status: 'ok',
+      health: '/api/health',
+      sitemap: '/sitemap.xml',
+    });
+  });
   app.get('/sitemap.xml', ensureDbConnected, getSitemapXml);
   app.use('/api', ensureDbConnected, apiRoutes);
 

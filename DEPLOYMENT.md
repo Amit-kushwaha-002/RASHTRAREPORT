@@ -56,9 +56,13 @@ You can deploy RASHTRAREPORT in **two supported modes**:
 
 ---
 
-## 3. Option B: Split Deployment (Render Backend + Vercel Frontend)
+## 3. Option B: Split Deployment (`server/` on Vercel or Render + `client/` on Vercel)
 
-### Backend on Render
+### Backend (`server/` on Vercel with Root Directory: `server`)
+- Uses [server/vercel.json](./server/vercel.json) and [server/api/index.js](./server/api/index.js) (`installCommand: "npm install"`).
+- Set `NODE_ENV=production`, `COOKIE_SAME_SITE=none`, `CLIENT_URL=https://your-frontend.vercel.app`, `MONGODB_URI`, `JWT_SECRET`, `NEWSDATA_API_KEY`, and optional `GEMINI_API_KEY` / `CLOUDINARY_*`.
+
+### Backend (Alternative: Render)
 - Use [render.yaml](./render.yaml) or set Root Directory = `server`, Build = `npm install`, Start = `npm start`, Health Check = `/api/health`.
 - Set `NODE_ENV=production`, `COOKIE_SAME_SITE=none`, `CLIENT_URL=https://your-frontend.vercel.app`, `MONGODB_URI`, `JWT_SECRET`, `NEWSDATA_API_KEY`, and optional `GEMINI_API_KEY` / `CLOUDINARY_*`.
 
