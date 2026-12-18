@@ -59,34 +59,27 @@ npm run dev
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:5000/api
 
-### 4. Verification Commands
+### 4. Verification & Preflight Commands
 ```bash
 npm run typecheck
 npm run lint
 npm run build
 npm test
+npm run check:deploy
 ```
 
 ---
 
 ## Deployment Preparation
 
-### Backend (Render / Railway / Node Host)
-- **Root directory:** `server`
-- **Build command:** `npm install`
-- **Start command:** `npm start`
-- **Required env vars:** `NODE_ENV=production`, `PORT`, `MONGODB_URI` (MongoDB Atlas), `JWT_SECRET`, `CLIENT_URL=https://your-frontend.vercel.app`, `COOKIE_SAME_SITE=none` (for cross-domain `HttpOnly` cookies over HTTPS).
-- **Health check:** `GET /api/health`
+RASHTRAREPORT supports **all-in-one Vercel deployment** (using root [vercel.json](./vercel.json) + [api/index.js](./api/index.js) serverless Express adapter + `client/dist`) as well as **split Vercel + Render deployment** ([render.yaml](./render.yaml)).
+
+- **Unified Vercel Root:** `.` | **Output:** `client/dist` | **API Serverless Entry:** `api/index.js`
+- **Health Check:** `GET /api/health`
 - **Sitemap:** `GET /sitemap.xml`
+- **Cron Sync:** `GET /api/cron/sync-live`
 
-### Frontend (Vercel)
-- **Root directory:** `client`
-- **Build command:** `npm run build`
-- **Output directory:** `dist`
-- **SPA Routing:** Configured in `client/vercel.json`
-- **Required env vars:** `VITE_API_URL=https://your-backend-domain/api`, `VITE_SITE_URL=https://your-frontend.vercel.app`
-
-For full step-by-step instructions, environment tables, and the pre-launch security checklist, see [DEPLOYMENT.md](./DEPLOYMENT.md).
+For step-by-step Vercel + MongoDB Atlas instructions, environment variables, and the pre-launch security checklist, see [DEPLOYMENT.md](./DEPLOYMENT.md).
 
 ### SPA SEO Note
 Client-side `SeoHead` dynamically updates page `<title>`, `<meta name="description">`, Open Graph tags, canonical URLs, and `NewsArticle` / `BreadcrumbList` JSON-LD. A dynamic `GET /sitemap.xml` and `robots.txt` are included. Social crawlers that do not execute JavaScript would require an edge prerendering proxy or SSR layer for per-article Open Graph tags on initial HTML fetch.
