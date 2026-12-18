@@ -12,6 +12,7 @@ import {
 } from '../controllers/userFeatureController.js';
 import {
   askRashtraAi,
+  cronSyncHandler,
   deleteMedia,
   getAdminStats,
   getAdminSubscribers,
@@ -132,5 +133,6 @@ router.patch(
   updateSettings
 );
 router.get('/health', getHealth);
+router.get('/cron/sync-live', cronSyncHandler);
 
 export default router;

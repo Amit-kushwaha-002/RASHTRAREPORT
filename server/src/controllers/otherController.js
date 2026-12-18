@@ -10,6 +10,7 @@ import { SiteSettings } from '../models/SiteSettings.js';
 import { User } from '../models/User.js';
 import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js';
 import { env } from '../config/env.js';
+import { runScheduledPublications } from '../jobs/publishScheduler.js';
 import { answerNewsQuestion } from '../services/aiService.js';
 import { getMapArticles, searchPublishedArticles } from '../services/articleService.js';
 import {
@@ -319,6 +320,20 @@ export const refreshLivePublicHandler = asyncHandler(async (_req, res) => {
   const result = await Promise.race([syncPromise, timeoutPromise]);
   syncPromise.catch(() => {});
   res.json({ success: true, ...result });
+});
+
+export const cronSyncHandler = asyncHandler(async (req, res) => {
+  if (env.cronSecret) {
+    const authHeader = req.get('authorization') || '';
+    if (authHeader !== `Bearer ${env.cronSecret}`) {
+      throw new ApiError(401, 'Invalid cron authorization');
+    }
+  }
+  const [publishedScheduled, liveSync] = await Promise.all([
+    runScheduledPublications(),
+    syncLiveNewsChannel({ force: false, minIntervalMs: 5 * 60 * 1000 }),
+  ]);
+  res.json({ success: true, publishedScheduled, liveSync });
 });
 
 export const getSitemapXml = asyncHandler(async (_req, res) => {
