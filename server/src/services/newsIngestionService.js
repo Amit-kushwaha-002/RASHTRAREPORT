@@ -402,6 +402,7 @@ export async function syncNextRotatingFeed({ minIntervalMs = 55 * 1000 } = {}) {
 }
 
 export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 60 * 1000 } = {}) {
+  if (env.nodeEnv === 'test' && !force) return { skipped: true, reason: 'Skipped in test mode' };
   if (!env.newsdataApiKey) return { skipped: true, reason: 'No NEWSDATA_API_KEY configured' };
   const now = Date.now();
   if (now < rateLimitedUntil) {

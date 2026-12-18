@@ -11,7 +11,8 @@
     "seed": "npm --prefix server run seed",
     "test": "npm --prefix server test && npm --prefix client test",
     "lint": "npm --prefix client run lint && npm --prefix server run lint",
-    "typecheck": "npm --prefix client run typecheck"
+    "typecheck": "npm --prefix client run typecheck",
+    "check:deploy": "node server/scripts/checkDeploy.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

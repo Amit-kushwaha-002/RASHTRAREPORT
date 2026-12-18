@@ -218,4 +218,17 @@ describe('RASHTRAREPORT API Integration Suite', () => {
       .send({ currentPassword: 'ReaderPass!23', newPassword: 'NewPassword!23' });
     expect(okRes.status).toBe(200);
   });
+
+  it('serves slim home-bundle and handles /api/cron/sync-live safely', async () => {
+    const bundleRes = await request(app).get('/api/articles/home-bundle?language=en');
+    expect(bundleRes.status).toBe(200);
+    expect(Array.isArray(bundleRes.body.featured)).toBe(true);
+    expect(Array.isArray(bundleRes.body.latest)).toBe(true);
+    expect(Array.isArray(bundleRes.body.trending)).toBe(true);
+    expect(Array.isArray(bundleRes.body.shorts)).toBe(true);
+
+    const cronRes = await request(app).get('/api/cron/sync-live');
+    expect(cronRes.status).toBe(200);
+    expect(cronRes.body.success).toBe(true);
+  });
 });
