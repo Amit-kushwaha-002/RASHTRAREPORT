@@ -5,19 +5,13 @@ import {
   clearAuthCookies,
   CSRF_COOKIE_NAME,
   generateCsrfToken,
+  getCookieOptions,
   setAuthCookies,
 } from '../utils/tokens.js';
-import { env } from '../config/env.js';
 
 export const getCsrf = asyncHandler(async (req, res) => {
   const csrfToken = req.cookies?.[CSRF_COOKIE_NAME] || generateCsrfToken();
-  res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-    httpOnly: false,
-    secure: env.isProd,
-    sameSite: env.isProd && env.cookieSameSite === 'none' ? 'none' : 'lax',
-    path: '/',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, getCookieOptions({ httpOnly: false }));
   res.json({ success: true, csrfToken });
 });
 

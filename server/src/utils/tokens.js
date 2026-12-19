@@ -21,28 +21,33 @@ export function generateCsrfToken() {
   return crypto.randomBytes(24).toString('hex');
 }
 
+export function getCookieOptions({ httpOnly, includeMaxAge = true } = {}) {
+  const normalizedSameSite = ['lax', 'strict', 'none'].includes(env.cookieSameSite)
+    ? env.cookieSameSite
+    : 'lax';
+  const sameSite = env.isProd ? normalizedSameSite : 'lax';
+  const options = {
+    secure: env.isProd,
+    sameSite: !env.isProd && sameSite === 'none' ? 'lax' : sameSite,
+    path: '/',
+    httpOnly: Boolean(httpOnly),
+  };
+  if (includeMaxAge) {
+    options.maxAge = 7 * 24 * 60 * 60 * 1000;
+  }
+  return options;
+}
+
 export function setAuthCookies(res, user) {
   const token = signAuthToken(user);
   const csrfToken = generateCsrfToken();
 
-  const common = {
-    secure: env.isProd,
-    sameSite: env.isProd && env.cookieSameSite === 'none' ? 'none' : 'lax',
-    path: '/',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  };
-
-  res.cookie(AUTH_COOKIE_NAME, token, { ...common, httpOnly: true });
-  res.cookie(CSRF_COOKIE_NAME, csrfToken, { ...common, httpOnly: false });
+  res.cookie(AUTH_COOKIE_NAME, token, getCookieOptions({ httpOnly: true }));
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, getCookieOptions({ httpOnly: false }));
   return csrfToken;
 }
 
 export function clearAuthCookies(res) {
-  const opts = {
-    secure: env.isProd,
-    sameSite: env.isProd && env.cookieSameSite === 'none' ? 'none' : 'lax',
-    path: '/',
-  };
-  res.clearCookie(AUTH_COOKIE_NAME, { ...opts, httpOnly: true });
-  res.clearCookie(CSRF_COOKIE_NAME, { ...opts, httpOnly: false });
+  res.clearCookie(AUTH_COOKIE_NAME, getCookieOptions({ httpOnly: true, includeMaxAge: false }));
+  res.clearCookie(CSRF_COOKIE_NAME, getCookieOptions({ httpOnly: false, includeMaxAge: false }));
 }

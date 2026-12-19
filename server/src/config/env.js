@@ -22,7 +22,7 @@ export const env = {
       process.env.JWT_SECRET.length >= 24),
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   vercelUrl: process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
-  cookieSameSite: process.env.COOKIE_SAME_SITE || 'lax',
+  cookieSameSite: process.env.COOKIE_SAME_SITE || (isProd && isVercel ? 'none' : 'lax'),
   cronSecret: process.env.CRON_SECRET || '',
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',

@@ -140,7 +140,7 @@ export const deleteMedia = asyncHandler(async (req, res) => {
 
   if (isCloudinaryConfigured && media.publicId && !media.url.startsWith('/uploads/')) {
     await cloudinary.uploader.destroy(media.publicId).catch(() => {});
-  } else if (media.url.startsWith('/uploads/')) {
+  } else if (!env.isVercel && media.url.startsWith('/uploads/')) {
     const file = path.join(uploadsDir, path.basename(media.url));
     if (fs.existsSync(file)) {
       await fs.promises.unlink(file).catch(() => {});
@@ -337,7 +337,7 @@ export const cronSyncHandler = asyncHandler(async (req, res) => {
 });
 
 export const getSitemapXml = asyncHandler(async (_req, res) => {
-  const baseUrl = env.clientUrl.replace(/\/$/, '');
+  const baseUrl = env.clientUrl.split(',')[0].trim().replace(/\/+$/, '');
   const [articles, categories] = await Promise.all([
     Article.find({ status: 'published' }).select('slug updatedAt publishedAt').sort({ publishedAt: -1 }).limit(500).lean(),
     Category.find({ isActive: true }).select('slug updatedAt').lean(),

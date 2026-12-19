@@ -43,10 +43,18 @@ export function createApp() {
     })
   );
 
-  const allowedOrigins = [
-    ...env.clientUrl.split(',').map((o) => o.trim()).filter(Boolean),
-    ...(env.vercelUrl ? [env.vercelUrl] : []),
-  ];
+  const allowedOrigins = Array.from(
+    new Set([
+      ...env.clientUrl
+        .split(',')
+        .map((o) => o.trim().replace(/\/+$/, ''))
+        .filter(Boolean),
+      ...(env.vercelUrl ? [env.vercelUrl.replace(/\/+$/, '')] : []),
+      'http://localhost:5173',
+      'http://localhost:3000',
+      'http://127.0.0.1:5173',
+    ])
+  );
 
   app.use(
     cors({

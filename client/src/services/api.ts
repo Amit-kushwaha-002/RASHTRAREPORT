@@ -1,5 +1,17 @@
-const RAW_API_URL = (import.meta.env.VITE_API_URL || '/api').trim();
-const API_BASE = RAW_API_URL.endsWith('/') ? RAW_API_URL.slice(0, -1) : RAW_API_URL;
+const FALLBACK_API_URL = import.meta.env.DEV
+  ? '/api'
+  : 'https://rashtrareport.vercel.app/api';
+
+function normalizeApiBase(rawUrl: string): string {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) return FALLBACK_API_URL;
+  if (trimmed === '/api' || trimmed.endsWith('/api')) return trimmed;
+  return `${trimmed}/api`;
+}
+
+export const API_BASE = normalizeApiBase(import.meta.env.VITE_API_URL || FALLBACK_API_URL);
+
+let memoryCsrfToken = '';
 
 function getCookie(name: string): string {
   if (typeof document === 'undefined') return '';
@@ -7,13 +19,20 @@ function getCookie(name: string): string {
   return match ? decodeURIComponent(match[2]) : '';
 }
 
-async function ensureCsrfToken(): Promise<string> {
-  const existing = getCookie('rr_csrf');
-  if (existing) return existing;
+async function ensureCsrfToken(forceRefresh = false): Promise<string> {
+  if (!forceRefresh) {
+    const existing = memoryCsrfToken || getCookie('rr_csrf');
+    if (existing) {
+      memoryCsrfToken = existing;
+      return existing;
+    }
+  }
   try {
     const res = await fetch(`${API_BASE}/auth/csrf`, { credentials: 'include' });
     const data = await res.json();
-    return data.csrfToken || getCookie('rr_csrf');
+    const token = data?.csrfToken || getCookie('rr_csrf') || '';
+    if (token) memoryCsrfToken = token;
+    return token;
   } catch {
     return '';
   }
@@ -32,26 +51,49 @@ export async function apiFetch<T = any>(
   options: RequestInit & { isMultipart?: boolean } = {}
 ): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
-  const headers = new Headers(options.headers || {});
+  const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method);
 
-  if (!options.isMultipart && options.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
+  const runRequest = async (forceRefreshCsrf = false) => {
+    const headers = new Headers(options.headers || {});
+    if (!options.isMultipart && options.body && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+    if (isMutation) {
+      const csrf = await ensureCsrfToken(forceRefreshCsrf);
+      if (csrf) headers.set('X-CSRF-Token', csrf);
+    }
+
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      method,
+      headers,
+      credentials: 'include',
+    });
+
+    const isJson = res.headers.get('content-type')?.includes('application/json');
+    const payload = isJson ? await res.json() : null;
+    return { res, payload };
+  };
+
+  let { res, payload } = await runRequest(false);
+
+  if (
+    !res.ok &&
+    res.status === 403 &&
+    isMutation &&
+    typeof payload?.message === 'string' &&
+    payload.message.toLowerCase().includes('csrf')
+  ) {
+    memoryCsrfToken = '';
+    ({ res, payload } = await runRequest(true));
   }
 
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const csrf = await ensureCsrfToken();
-    if (csrf) headers.set('X-CSRF-Token', csrf);
+  if (payload && typeof payload === 'object' && typeof payload.csrfToken === 'string') {
+    memoryCsrfToken = payload.csrfToken;
   }
-
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    method,
-    headers,
-    credentials: 'include',
-  });
-
-  const isJson = res.headers.get('content-type')?.includes('application/json');
-  const payload = isJson ? await res.json() : null;
+  if (res.ok && path === '/auth/logout') {
+    memoryCsrfToken = '';
+  }
 
   if (!res.ok) {
     throw new ApiClientError(res.status, payload?.message || `Request failed (${res.status})`);
