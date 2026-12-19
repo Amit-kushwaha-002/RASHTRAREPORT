@@ -9,7 +9,12 @@ import { NewsletterSubscriber } from '../models/NewsletterSubscriber.js';
 import { SiteSettings } from '../models/SiteSettings.js';
 import { User } from '../models/User.js';
 import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js';
-import { connectDB, getDbStateLabel, sanitizeErrorMessage } from '../config/db.js';
+import {
+  connectDB,
+  getDbStateLabel,
+  getSafeUriDiagnostics,
+  sanitizeErrorMessage,
+} from '../config/db.js';
 import { env } from '../config/env.js';
 import { runScheduledPublications } from '../jobs/publishScheduler.js';
 import { answerNewsQuestion } from '../services/aiService.js';
@@ -332,6 +337,7 @@ export const getHealth = asyncHandler(async (_req, res) => {
     dbState,
     errorType,
     ...(errorDetail ? { errorDetail } : {}),
+    ...(errorType === 'MongoParseError' ? getSafeUriDiagnostics() : {}),
     envConfigured: env.hasValidProdConfig,
     aiConfigured: Boolean(env.geminiApiKey),
     newsdataConfigured: Boolean(env.newsdataApiKey),
