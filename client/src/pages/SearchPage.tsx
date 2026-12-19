@@ -43,7 +43,7 @@ export function SearchPage() {
     queryFn: () => apiFetch<{ items: Category[] }>('/categories'),
   });
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['search', debouncedQ, category, language, dateRange, sort, page],
     queryFn: () => {
       const qs = new URLSearchParams({
@@ -59,8 +59,8 @@ export function SearchPage() {
     },
   });
 
-  const items = data?.items || [];
-  const pagination = data?.pagination;
+  const items = data?.items ?? [];
+  const pagination = data?.pagination ?? { page: 1, pages: 1, total: items.length, limit: 12 };
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -94,7 +94,7 @@ export function SearchPage() {
             className="md:col-span-2 px-3 py-2.5 bg-[var(--rr-surface)] border border-[var(--rr-border)] text-sm"
           >
             <option value="">All Categories</option>
-            {catData?.items.map((c) => (
+            {(catData?.items ?? []).map((c) => (
               <option key={c._id} value={c.slug}>
                 {c.name}
               </option>
@@ -148,6 +148,17 @@ export function SearchPage() {
             <ArticleCardSkeleton key={n} />
           ))}
         </div>
+      ) : isError ? (
+        <div className="border border-[var(--rr-border)] bg-[var(--rr-surface)] p-10 text-center space-y-4">
+          <p className="font-serif text-xl font-semibold">Search temporarily unavailable</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="px-4 py-2 border border-[var(--rr-border-strong)] text-xs font-brand uppercase tracking-wider font-semibold"
+          >
+            Retry Search
+          </button>
+        </div>
       ) : items.length === 0 ? (
         <div className="border border-[var(--rr-border)] bg-[var(--rr-surface)] p-10 text-center">
           <p className="font-serif text-xl font-semibold mb-2">{t('common.noResults')}</p>
@@ -158,7 +169,7 @@ export function SearchPage() {
       ) : (
         <>
           <p className="text-xs text-[var(--rr-text-muted)] mb-4">
-            Showing {items.length} of {pagination?.total || items.length} published reports
+            Showing {items.length} of {pagination.total || items.length} published reports
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {items.map((article) => (

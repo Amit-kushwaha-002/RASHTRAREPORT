@@ -21,7 +21,7 @@ export function CategoryPage() {
     queryFn: () => apiFetch<{ items: Category[] }>('/categories'),
   });
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['category', slug, page, sort, lang],
     queryFn: () =>
       apiFetch<{ items: Article[]; pagination: Pagination }>(
@@ -29,10 +29,10 @@ export function CategoryPage() {
       ),
   });
 
-  const currentCat = catData?.items.find((c) => c.slug === slug);
+  const currentCat = catData?.items?.find((c) => c.slug === slug);
   const title = currentCat ? getCategoryLabel(currentCat, lang) : slug.replace(/-/g, ' ');
-  const articles = data?.items || [];
-  const pagination = data?.pagination;
+  const articles = data?.items ?? [];
+  const pagination = data?.pagination ?? { page: 1, pages: 1, total: 0, limit: 9 };
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -93,6 +93,17 @@ export function CategoryPage() {
             <ArticleCardSkeleton key={n} />
           ))}
         </div>
+      ) : isError ? (
+        <div className="border border-[var(--rr-border)] p-10 text-center space-y-4">
+          <p className="text-[var(--rr-text-muted)]">Unable to load articles for this category right now.</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="px-4 py-2 border border-[var(--rr-border-strong)] text-xs font-brand uppercase tracking-wider font-semibold"
+          >
+            Retry
+          </button>
+        </div>
       ) : articles.length === 0 ? (
         <div className="border border-[var(--rr-border)] p-10 text-center">
           <p className="text-[var(--rr-text-muted)]">{t('common.noResults')}</p>
@@ -105,7 +116,7 @@ export function CategoryPage() {
             ))}
           </div>
 
-          {pagination && pagination.pages > 1 && (
+          {pagination.pages > 1 && (
             <div className="mt-10 flex items-center justify-center gap-2">
               <button
                 type="button"

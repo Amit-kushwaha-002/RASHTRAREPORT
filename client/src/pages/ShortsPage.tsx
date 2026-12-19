@@ -79,13 +79,15 @@ export function ShortsPage() {
       const res = await apiFetch<{ items: Article[]; pagination: Pagination }>(
         `/articles/shorts?${qs.toString()}`
       );
-      setFeed((prev) => (page === 1 ? res.items : [...prev, ...res.items]));
-      setHasMore(page < (res.pagination?.pages || 1));
+      const items = res?.items ?? [];
+      const pagination = res?.pagination ?? { page: 1, pages: 1, total: items.length, limit: 8 };
+      setFeed((prev) => (page === 1 ? items : [...prev, ...items]));
+      setHasMore(page < pagination.pages);
 
       const nextLikes: Record<string, boolean> = {};
       const nextCounts: Record<string, number> = {};
       const nextBooks: Record<string, boolean> = {};
-      res.items.forEach((item) => {
+      items.forEach((item) => {
         if (item.isLiked) nextLikes[item._id] = true;
         if (item.isBookmarked) nextBooks[item._id] = true;
         nextCounts[item._id] = item.likesCount;
@@ -550,7 +552,7 @@ export function ShortsPage() {
                 >
                   All Sections
                 </button>
-                {catData?.items.map((cat) => (
+                {(catData?.items ?? []).map((cat) => (
                   <button
                     key={cat._id}
                     type="button"

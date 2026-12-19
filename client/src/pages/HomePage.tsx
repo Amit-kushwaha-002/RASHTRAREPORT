@@ -53,6 +53,7 @@ export function HomePage() {
   const {
     data: bundleData,
     isLoading: loadingBundle,
+    isError: isBundleError,
     dataUpdatedAt,
     isFetching: fetchingLatest,
     refetch: refetchBundle,
@@ -75,9 +76,11 @@ export function HomePage() {
   const {
     data: explorePages,
     isLoading: loadingExplore,
+    isError: isExploreError,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
+    refetch: refetchExplore,
   } = useInfiniteQuery({
     queryKey: ['articles', 'explore', exploreTab, selectedRegion, lang],
     initialPageParam: 1,
@@ -93,10 +96,10 @@ export function HomePage() {
         `${base}&region=${encodeURIComponent(selectedRegion)}`
       );
     },
-    getNextPageParam: (lastPage) =>
-      lastPage.pagination && lastPage.pagination.page < lastPage.pagination.pages
-        ? lastPage.pagination.page + 1
-        : undefined,
+    getNextPageParam: (lastPage) => {
+      const pagination = lastPage?.pagination ?? { page: 1, pages: 1, total: 0, limit: 8 };
+      return pagination.page < pagination.pages ? pagination.page + 1 : undefined;
+    },
   });
 
   useEffect(() => {
@@ -129,7 +132,7 @@ export function HomePage() {
         queryClient.invalidateQueries({ queryKey: ['articles', 'explore'] }),
       ]);
 
-      if (res.syncingInBackground) {
+      if (res?.syncingInBackground) {
         setTimeout(() => {
           refetchBundle();
           queryClient.invalidateQueries({ queryKey: ['articles', 'explore'] });
@@ -149,9 +152,9 @@ export function HomePage() {
       { method: 'POST' }
     )
       .then((res) => {
-        if (!res.skipped && (res.importedCount ?? 0) > 0) {
+        if (!res?.skipped && (res?.importedCount ?? 0) > 0) {
           queryClient.invalidateQueries({ queryKey: ['articles'] });
-        } else if (res.syncingInBackground) {
+        } else if (res?.syncingInBackground) {
           setTimeout(() => queryClient.invalidateQueries({ queryKey: ['articles'] }), 3500);
         }
       })
@@ -196,6 +199,34 @@ export function HomePage() {
 
   if (loadingBundle && !bundleData) {
     return <HomeSkeleton />;
+  }
+
+  if (isBundleError && !bundleData) {
+    return (
+      <section className="max-w-4xl mx-auto px-4 py-16 text-center">
+        <div className="border border-[var(--rr-border)] bg-[var(--rr-surface)] p-8">
+          <p className="text-xs font-brand uppercase tracking-[0.18em] text-crimson font-semibold mb-2">
+            Live Desk Unavailable
+          </p>
+          <h1 className="font-serif text-2xl font-bold mb-2">
+            Unable to load the latest front-page edition
+          </h1>
+          <p className="text-sm text-[var(--rr-text-muted)] mb-6">
+            The newsroom API is temporarily unreachable. Please retry in a moment.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              refetchBundle();
+              refetchExplore();
+            }}
+            className="px-5 py-2.5 bg-crimson text-white text-xs font-brand uppercase tracking-wider font-semibold"
+          >
+            Retry Feed
+          </button>
+        </div>
+      </section>
+    );
   }
 
   const breakingItems = chronologicalPool.filter((a) => a.isBreaking);
@@ -405,12 +436,25 @@ export function HomePage() {
               <div key={n} className="h-64 bg-[var(--rr-surface-muted)] animate-pulse" />
             ))}
           </div>
-        ) : !explorePages?.pages.some((p) => p.items.length > 0) ? (
+        ) : isExploreError && !explorePages?.pages?.length ? (
+          <div className="border border-[var(--rr-border)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 my-4">
+            <p className="text-sm text-[var(--rr-text-muted)]">
+              Unable to load stories for this section right now.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetchExplore()}
+              className="px-4 py-2 border border-[var(--rr-border-strong)] text-xs font-brand uppercase tracking-wider font-semibold hover:bg-[var(--rr-text)] hover:text-[var(--rr-bg)] transition-colors self-start sm:self-auto"
+            >
+              Retry
+            </button>
+          </div>
+        ) : !(explorePages?.pages ?? []).some((p) => (p?.items?.length ?? 0) > 0) ? (
           <p className="text-sm text-[var(--rr-text-muted)] py-8">{t('common.noResults')}</p>
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8">
-              {explorePages.pages.flatMap((p) => p.items).map((item) => (
+              {(explorePages?.pages ?? []).flatMap((p) => p?.items ?? []).map((item) => (
                 <ArticleCard key={item._id} article={item} />
               ))}
             </div>

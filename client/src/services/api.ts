@@ -2,11 +2,11 @@ const FALLBACK_API_URL = import.meta.env.DEV
   ? '/api'
   : 'https://rashtrareport.vercel.app/api';
 
-function normalizeApiBase(rawUrl: string): string {
+export function normalizeApiBase(rawUrl: string): string {
   const trimmed = rawUrl.trim().replace(/\/+$/, '');
   if (!trimmed) return FALLBACK_API_URL;
-  if (trimmed === '/api' || trimmed.endsWith('/api')) return trimmed;
-  return `${trimmed}/api`;
+  const withoutDuplicateApi = trimmed.replace(/(\/api)+$/i, '');
+  return withoutDuplicateApi ? `${withoutDuplicateApi}/api` : '/api';
 }
 
 export const API_BASE = normalizeApiBase(import.meta.env.VITE_API_URL || FALLBACK_API_URL);
@@ -71,7 +71,7 @@ export async function apiFetch<T = any>(
     });
 
     const isJson = res.headers.get('content-type')?.includes('application/json');
-    const payload = isJson ? await res.json() : null;
+    const payload = isJson ? await res.json().catch(() => null) : null;
     return { res, payload };
   };
 
@@ -99,5 +99,9 @@ export async function apiFetch<T = any>(
     throw new ApiClientError(res.status, payload?.message || `Request failed (${res.status})`);
   }
 
-  return payload as T;
+  if (payload === null && res.status !== 204) {
+    throw new ApiClientError(res.status, 'Invalid or empty response from API server');
+  }
+
+  return (payload ?? ({} as T)) as T;
 }
