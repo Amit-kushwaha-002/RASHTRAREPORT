@@ -8,6 +8,15 @@ describe('normalizeApiBase', () => {
     );
   });
 
+  it('extracts clean URL from Markdown link syntax pasted into env vars', () => {
+    expect(
+      normalizeApiBase('[https://rashtrareport.vercel.app](https://rashtrareport.vercel.app)')
+    ).toBe('https://rashtrareport.vercel.app/api');
+    expect(normalizeApiBase(' "https://rashtrareport.vercel.app/" ')).toBe(
+      'https://rashtrareport.vercel.app/api'
+    );
+  });
+
   it('strips trailing slashes and avoids duplicate /api/api segments', () => {
     expect(normalizeApiBase('https://rashtrareport.vercel.app/')).toBe(
       'https://rashtrareport.vercel.app/api'

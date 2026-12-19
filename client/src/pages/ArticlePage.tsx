@@ -14,7 +14,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '@/services/api';
+import { apiFetch, sanitizeEnvUrl } from '@/services/api';
 import { Article } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatEditorialDate, getCategoryLabel } from '@/utils/format';
@@ -107,7 +107,7 @@ export function ArticlePage() {
 
   const jsonLd = useMemo(() => {
     if (!article) return undefined;
-    const siteUrl = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '');
+    const siteUrl = sanitizeEnvUrl(import.meta.env.VITE_SITE_URL || window.location.origin);
     return [
       {
         '@context': 'https://schema.org',

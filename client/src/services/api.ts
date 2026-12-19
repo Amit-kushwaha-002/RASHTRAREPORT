@@ -2,10 +2,20 @@ const FALLBACK_API_URL = import.meta.env.DEV
   ? '/api'
   : 'https://rashtrareport.vercel.app/api';
 
+export function sanitizeEnvUrl(rawUrl: string): string {
+  let clean = rawUrl.trim().replace(/^['"]|['"]$/g, '');
+  // Extract URL if a Markdown link like [url](url) was pasted into Vercel env vars
+  const mdMatch = clean.match(/^\[[^\]]*\]\(([^)]+)\)$/);
+  if (mdMatch?.[1]) {
+    clean = mdMatch[1].trim();
+  }
+  return clean.replace(/\/+$/, '');
+}
+
 export function normalizeApiBase(rawUrl: string): string {
-  const trimmed = rawUrl.trim().replace(/\/+$/, '');
-  if (!trimmed) return FALLBACK_API_URL;
-  const withoutDuplicateApi = trimmed.replace(/(\/api)+$/i, '');
+  const clean = sanitizeEnvUrl(rawUrl);
+  if (!clean) return FALLBACK_API_URL;
+  const withoutDuplicateApi = clean.replace(/(\/api)+$/i, '');
   return withoutDuplicateApi ? `${withoutDuplicateApi}/api` : '/api';
 }
 

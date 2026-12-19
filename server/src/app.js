@@ -47,9 +47,15 @@ export function createApp() {
     new Set([
       ...env.clientUrl
         .split(',')
-        .map((o) => o.trim().replace(/\/+$/, ''))
+        .map((o) =>
+          o
+            .trim()
+            .replace(/^\[[^\]]*\]\(([^)]+)\)$/, '$1')
+            .replace(/\/+$/, '')
+        )
         .filter(Boolean),
       ...(env.vercelUrl ? [env.vercelUrl.replace(/\/+$/, '')] : []),
+      'https://rashtrareport-client-sable.vercel.app',
       'http://localhost:5173',
       'http://localhost:3000',
       'http://127.0.0.1:5173',
@@ -68,6 +74,9 @@ export function createApp() {
         return callback(new Error('Origin not allowed by CORS'));
       },
       credentials: true,
+      methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'Authorization'],
+      optionsSuccessStatus: 204,
     })
   );
 

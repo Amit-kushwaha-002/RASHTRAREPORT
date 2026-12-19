@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { sanitizeEnvUrl } from '@/services/api';
 
 interface SeoHeadProps {
   title?: string;
@@ -19,7 +20,7 @@ export function SeoHead({
 }: SeoHeadProps) {
   useEffect(() => {
     document.title = title;
-    const siteUrl = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '');
+    const siteUrl = sanitizeEnvUrl(import.meta.env.VITE_SITE_URL || window.location.origin);
     const canonicalUrl = canonicalPath ? `${siteUrl}${canonicalPath}` : window.location.href;
 
     const setMeta = (attr: 'name' | 'property', key: string, content: string) => {
