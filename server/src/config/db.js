@@ -1,32 +1,69 @@
 import mongoose from 'mongoose';
 import { env } from './env.js';
 
-let connectionPromise = null;
+const CACHE_KEY = '__rrMongooseCache';
+const cached =
+  globalThis[CACHE_KEY] ||
+  (globalThis[CACHE_KEY] = {
+    conn: null,
+    promise: null,
+  });
 
-export async function connectDB(uri = env.mongoUri) {
+const READY_STATE_LABELS = {
+  0: 'disconnected',
+  1: 'connected',
+  2: 'connecting',
+  3: 'disconnecting',
+};
+
+export function getDbStateLabel(readyState = mongoose.connection.readyState) {
+  return READY_STATE_LABELS[readyState] || 'unknown';
+}
+
+export function sanitizeErrorMessage(message = '') {
+  return String(message)
+    .replace(/(mongodb(?:\+srv)?:\/\/)([^@\s]+)@/gi, '$1***:***@')
+    .slice(0, 240);
+}
+
+export async function connectDB(uri) {
   if (mongoose.connection.readyState === 1) {
-    return mongoose.connection;
+    cached.conn = mongoose.connection;
+    return cached.conn;
   }
 
-  if (!connectionPromise) {
+  const targetUri = uri || env.mongoUri;
+  if (!cached.promise) {
     mongoose.set('strictQuery', true);
-    connectionPromise = mongoose
-      .connect(uri, {
+    cached.promise = mongoose
+      .connect(targetUri, {
         maxPoolSize: 10,
-        serverSelectionTimeoutMS: 8000,
+        serverSelectionTimeoutMS: 5000,
+        connectTimeoutMS: 5000,
+        socketTimeoutMS: 20000,
       })
-      .then((m) => m.connection)
+      .then((m) => {
+        cached.conn = m.connection;
+        return cached.conn;
+      })
       .catch((err) => {
-        connectionPromise = null;
+        cached.conn = null;
+        cached.promise = null;
+        console.error('[DB] Connection failed:', {
+          name: err?.name || 'DatabaseError',
+          code: err?.code ?? null,
+          message: sanitizeErrorMessage(err?.message),
+        });
         throw err;
       });
   }
 
-  return connectionPromise;
+  return cached.promise;
 }
 
 export async function disconnectDB() {
-  connectionPromise = null;
+  cached.conn = null;
+  cached.promise = null;
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
   }

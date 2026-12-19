@@ -4,7 +4,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
-import { connectDB } from './config/db.js';
+import { connectDB, getDbStateLabel, sanitizeErrorMessage } from './config/db.js';
 import { env } from './config/env.js';
 import { verifyCsrf } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -17,18 +17,39 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDir = path.resolve(__dirname, '../uploads');
 
 async function ensureDbConnected(req, res, next) {
+  // Let /api/health always run getHealth so it can inspect and report DB state cleanly
+  if (req.path === '/health') {
+    return next();
+  }
   if (env.isProd && !env.hasValidProdConfig) {
+    console.error('[Startup] Incomplete production environment configuration:', {
+      hasMongoUri: Boolean(process.env.MONGODB_URI),
+      jwtSecretLength: (process.env.JWT_SECRET || '').trim().length,
+    });
     return res.status(503).json({
       success: false,
       message:
         'Server production environment is incomplete. Set MONGODB_URI and JWT_SECRET (24+ chars).',
+      dbState: getDbStateLabel(),
+      errorType: 'EnvConfigError',
     });
   }
   try {
     await connectDB();
     return next();
   } catch (err) {
-    return next(err);
+    console.error('[API] Database middleware connection error:', {
+      path: req.originalUrl,
+      name: err?.name || 'DatabaseError',
+      code: err?.code ?? null,
+      message: sanitizeErrorMessage(err?.message),
+    });
+    return res.status(503).json({
+      success: false,
+      message: 'Database connection unavailable',
+      dbState: getDbStateLabel(),
+      errorType: err?.name || 'DatabaseError',
+    });
   }
 }
 

@@ -9,6 +9,7 @@ import { NewsletterSubscriber } from '../models/NewsletterSubscriber.js';
 import { SiteSettings } from '../models/SiteSettings.js';
 import { User } from '../models/User.js';
 import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary.js';
+import { connectDB, getDbStateLabel, sanitizeErrorMessage } from '../config/db.js';
 import { env } from '../config/env.js';
 import { runScheduledPublications } from '../jobs/publishScheduler.js';
 import { answerNewsQuestion } from '../services/aiService.js';
@@ -284,12 +285,54 @@ export const updateSettings = asyncHandler(async (req, res) => {
 });
 
 export const getHealth = asyncHandler(async (_req, res) => {
-  const dbConnected = mongoose.connection.readyState === 1;
-  const liveWire = dbConnected ? await getLiveSyncStatus() : { configured: Boolean(env.newsdataApiKey) };
-  res.status(dbConnected ? 200 : 503).json({
-    success: dbConnected,
-    status: dbConnected ? 'ok' : 'degraded',
+  let errorType = null;
+  let errorDetail = null;
+
+  if (env.isProd && !env.hasValidProdConfig) {
+    errorType = 'EnvConfigError';
+    errorDetail = 'Set MONGODB_URI and JWT_SECRET (24+ chars) in production environment.';
+    console.error('[Health] Incomplete production env config:', {
+      hasMongoUri: Boolean(process.env.MONGODB_URI),
+      jwtSecretLength: (process.env.JWT_SECRET || '').trim().length,
+    });
+  } else if (mongoose.connection.readyState !== 1) {
+    try {
+      await connectDB();
+    } catch (err) {
+      errorType = err?.name || 'DatabaseError';
+      errorDetail = sanitizeErrorMessage(err?.message) || 'Database connection failed';
+      console.error('[Health] Database connection failed:', {
+        name: errorType,
+        code: err?.code ?? null,
+        message: errorDetail,
+      });
+    }
+  }
+
+  const readyState = mongoose.connection.readyState;
+  const dbState = getDbStateLabel(readyState);
+  const dbConnected = readyState === 1;
+
+  let liveWire = { configured: Boolean(env.newsdataApiKey) };
+  if (dbConnected) {
+    try {
+      liveWire = await getLiveSyncStatus();
+    } catch (err) {
+      console.error('[Health] getLiveSyncStatus failed:', {
+        name: err?.name || 'Error',
+        message: sanitizeErrorMessage(err?.message),
+      });
+    }
+  }
+
+  res.status(dbConnected && !errorType ? 200 : 503).json({
+    success: dbConnected && !errorType,
+    status: dbConnected && !errorType ? 'ok' : 'degraded',
     database: dbConnected ? 'connected' : 'disconnected',
+    dbState,
+    errorType,
+    ...(errorDetail ? { errorDetail } : {}),
+    envConfigured: env.hasValidProdConfig,
     aiConfigured: Boolean(env.geminiApiKey),
     newsdataConfigured: Boolean(env.newsdataApiKey),
     cloudinaryConfigured: isCloudinaryConfigured,

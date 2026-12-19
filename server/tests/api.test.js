@@ -231,4 +231,12 @@ describe('RASHTRAREPORT API Integration Suite', () => {
     expect(cronRes.status).toBe(200);
     expect(cronRes.body.success).toBe(true);
   });
+
+  it('reports dbState and errorType cleanly on GET /api/health', async () => {
+    const healthRes = await request(app).get('/api/health');
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.body.success).toBe(true);
+    expect(healthRes.body.dbState).toBe('connected');
+    expect(healthRes.body.errorType).toBeNull();
+  });
 });
