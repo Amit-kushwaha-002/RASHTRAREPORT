@@ -14,13 +14,21 @@ import {
 
 export const getHomeBundleHandler = asyncHandler(async (req, res) => {
   const data = await getHomeBundle(req.query.language);
-  res.set('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+  res.set(
+    'Cache-Control',
+    data.latest.length > 0 ? 'public, max-age=15, stale-while-revalidate=60' : 'no-store'
+  );
   res.json({ success: true, ...data });
 });
 
 export const getArticles = asyncHandler(async (req, res) => {
   const result = await listPublishedArticles(req.query, req.user?._id);
-  if (!req.user) res.set('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+  if (!req.user) {
+    res.set(
+      'Cache-Control',
+      result.items.length > 0 ? 'public, max-age=15, stale-while-revalidate=60' : 'no-store'
+    );
+  }
   res.json({ success: true, ...result });
 });
 

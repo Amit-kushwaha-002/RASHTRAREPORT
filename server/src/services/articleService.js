@@ -1,9 +1,11 @@
+import { env } from '../config/env.js';
 import { Article } from '../models/Article.js';
 import { Category } from '../models/Category.js';
 import { Bookmark } from '../models/Bookmark.js';
 import { Like } from '../models/Like.js';
 import { SiteSettings } from '../models/SiteSettings.js';
 import { ApiError } from '../utils/apiError.js';
+import { ensureNewsroomBootstrap } from './bootstrapService.js';
 import { estimateReadingTime, sanitizeArticleHtml, slugify } from '../utils/sanitize.js';
 
 const PUBLIC_POPULATE = [
@@ -384,37 +386,61 @@ export async function getHomeBundle(language = 'en') {
     return cached.data;
   }
 
-  const baseFilter = { status: 'published', language: lang };
-  const [featured, latest, trending, shorts, settings] = await Promise.all([
-    Article.find({ ...baseFilter, isFeatured: true })
-      .select(LIST_PROJECTION)
-      .populate(PUBLIC_POPULATE)
-      .sort({ publishedAt: -1 })
-      .limit(8)
-      .lean(),
-    Article.find(baseFilter)
-      .select(LIST_PROJECTION)
-      .populate(PUBLIC_POPULATE)
-      .sort({ publishedAt: -1 })
-      .limit(32)
-      .lean(),
-    Article.find(baseFilter)
-      .select('title slug category views publishedAt readingTime language')
-      .populate('category', 'name nameHi slug')
-      .sort({ views: -1, publishedAt: -1 })
-      .limit(6)
-      .lean(),
-    Article.find({ ...baseFilter, isShort: true })
-      .select('title slug featuredImage category readingTime publishedAt language')
-      .populate('category', 'name nameHi slug')
-      .sort({ publishedAt: -1 })
-      .limit(8)
-      .lean(),
-    SiteSettings.findOne().lean(),
-  ]);
+  const queryBundle = async () => {
+    const baseFilter = { status: 'published', language: lang };
+    const [featured, latest, trending, shorts, settings] = await Promise.all([
+      Article.find({ ...baseFilter, isFeatured: true })
+        .select(LIST_PROJECTION)
+        .populate(PUBLIC_POPULATE)
+        .sort({ publishedAt: -1 })
+        .limit(8)
+        .lean(),
+      Article.find(baseFilter)
+        .select(LIST_PROJECTION)
+        .populate(PUBLIC_POPULATE)
+        .sort({ publishedAt: -1 })
+        .limit(32)
+        .lean(),
+      Article.find(baseFilter)
+        .select('title slug category views publishedAt readingTime language')
+        .populate('category', 'name nameHi slug')
+        .sort({ views: -1, publishedAt: -1 })
+        .limit(6)
+        .lean(),
+      Article.find({ ...baseFilter, isShort: true })
+        .select('title slug featuredImage category readingTime publishedAt language')
+        .populate('category', 'name nameHi slug')
+        .sort({ publishedAt: -1 })
+        .limit(8)
+        .lean(),
+      SiteSettings.findOne().lean(),
+    ]);
+    return { featured, latest, trending, shorts, settings };
+  };
 
-  const data = { featured, latest, trending, shorts, settings };
-  homeBundleCache.set(lang, { ts: Date.now(), data });
+  let data = await queryBundle();
+
+  if (data.latest.length === 0 && env.nodeEnv !== 'test') {
+    await ensureNewsroomBootstrap().catch(() => {});
+    if (env.newsdataApiKey) {
+      try {
+        const { syncNextRotatingFeed } = await import('./newsIngestionService.js');
+        await Promise.race([
+          syncNextRotatingFeed({ minIntervalMs: 60 * 1000 }),
+          new Promise((resolve) => setTimeout(resolve, 6500)),
+        ]);
+        data = await queryBundle();
+      } catch {
+        // Keep returning safe empty arrays if upstream sync fails
+      }
+    } else if (!data.settings) {
+      data.settings = await SiteSettings.findOne().lean();
+    }
+  }
+
+  if (data.latest.length > 0) {
+    homeBundleCache.set(lang, { ts: Date.now(), data });
+  }
   return data;
 }
 

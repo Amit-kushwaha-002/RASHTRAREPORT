@@ -1,5 +1,6 @@
 import { Category } from '../models/Category.js';
 import { Article } from '../models/Article.js';
+import { ensureNewsroomBootstrap } from '../services/bootstrapService.js';
 import { ApiError, asyncHandler } from '../utils/apiError.js';
 import { slugify } from '../utils/sanitize.js';
 
@@ -7,7 +8,11 @@ export const getCategories = asyncHandler(async (req, res) => {
   const includeInactive =
     req.query.all === 'true' && req.user && ['editor', 'admin'].includes(req.user.role);
   const filter = includeInactive ? {} : { isActive: true };
-  const items = await Category.find(filter).sort({ displayOrder: 1, name: 1 }).lean();
+  let items = await Category.find(filter).sort({ displayOrder: 1, name: 1 }).lean();
+  if (!includeInactive && items.length === 0) {
+    await ensureNewsroomBootstrap().catch(() => {});
+    items = await Category.find(filter).sort({ displayOrder: 1, name: 1 }).lean();
+  }
   res.json({ success: true, items });
 });
 
