@@ -39,6 +39,7 @@ export function NewsMapPage() {
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
   const [viewMode, setViewMode] = useState<'split' | 'list'>('split');
   const [refreshing, setRefreshing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
   const region = REGIONS[regionIdx];
 
@@ -47,7 +48,7 @@ export function NewsMapPage() {
     queryFn: () => apiFetch<{ items: Category[] }>('/categories'),
   });
 
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: ['news-map', region.country, region.state, region.global, category, lang],
     queryFn: () => {
       const qs = new URLSearchParams({ language: lang });
@@ -180,11 +181,29 @@ export function NewsMapPage() {
 
   const handleLiveSyncMap = async () => {
     setRefreshing(true);
+    setSyncStatus(null);
     try {
-      await apiFetch('/articles/refresh-live', { method: 'POST' });
-      await queryClient.invalidateQueries({ queryKey: ['news-map'] });
-    } catch {
-      // ignore cooldown errors
+      const res = await apiFetch<{
+        skipped?: boolean;
+        reason?: string;
+        importedCount?: number;
+      }>('/articles/refresh-live', {
+        method: 'POST',
+        body: JSON.stringify({ force: true }),
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['news-map'] }),
+        queryClient.invalidateQueries({ queryKey: ['articles'] }),
+      ]);
+      if ((res?.importedCount ?? 0) > 0) {
+        setSyncStatus(`Added ${res.importedCount} new live regional dispatches`);
+      } else if (res?.skipped && res?.reason) {
+        setSyncStatus(res.reason);
+      } else {
+        setSyncStatus('Regional map feed is up to date');
+      }
+    } catch (err) {
+      setSyncStatus(err instanceof Error ? err.message : 'Unable to sync live regional feed');
     } finally {
       await refetch();
       setRefreshing(false);
@@ -237,7 +256,7 @@ export function NewsMapPage() {
             className="px-3 py-2 bg-[var(--rr-surface)] border border-[var(--rr-border)] text-xs font-medium"
           >
             <option value="">All Categories</option>
-            {catData?.items.map((c) => (
+            {(catData?.items ?? []).map((c) => (
               <option key={c._id} value={c.slug}>
                 {c.name}
               </option>
@@ -271,6 +290,31 @@ export function NewsMapPage() {
           </button>
         </div>
       </header>
+
+      {syncStatus && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="mb-4 text-xs text-[var(--rr-text-muted)] bg-[var(--rr-surface-muted)] border border-[var(--rr-border)] px-3 py-2"
+        >
+          {syncStatus}
+        </p>
+      )}
+
+      {isError && (
+        <div className="mb-4 border border-crimson/40 bg-crimson/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <span>
+            {error instanceof Error ? error.message : 'Unable to load regional map dispatches right now.'}
+          </span>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="px-3 py-1 border border-[var(--rr-border-strong)] font-brand uppercase font-semibold"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Quick Region Chips */}
       <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-5 border-b border-[var(--rr-border)]">
