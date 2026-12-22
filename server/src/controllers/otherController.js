@@ -360,14 +360,19 @@ export const syncLiveNewsHandler = asyncHandler(async (_req, res) => {
   res.json({ success: true, ...result });
 });
 
-export const refreshLivePublicHandler = asyncHandler(async (_req, res) => {
-  // Race upstream NewsData call against a 450ms budget so user clicks stay sub-second
-  const syncPromise = syncNextRotatingFeed({ minIntervalMs: 45 * 1000 });
+export const refreshLivePublicHandler = asyncHandler(async (req, res) => {
+  const force = Boolean(req.body?.force);
+  // In serverless environments (Vercel), returning early freezes the runtime before
+  // async DB writes complete, so wait up to 7.5s for the live feed fetch to finish.
+  const budgetMs = env.isVercel || force ? 7500 : 1500;
+  const syncPromise = syncNextRotatingFeed({ minIntervalMs: 45 * 1000, force }).catch((err) => ({
+    skipped: true,
+    reason: sanitizeErrorMessage(err?.message) || 'Upstream news sync unavailable',
+  }));
   const timeoutPromise = new Promise((resolve) =>
-    setTimeout(() => resolve({ syncingInBackground: true }), 450)
+    setTimeout(() => resolve({ syncingInBackground: true }), budgetMs)
   );
   const result = await Promise.race([syncPromise, timeoutPromise]);
-  syncPromise.catch(() => {});
   res.json({ success: true, ...result });
 });
 

@@ -4,6 +4,7 @@ import { Category } from '../models/Category.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/apiError.js';
 import { invalidateArticleCache } from './articleService.js';
+import { ensureNewsroomBootstrap } from './bootstrapService.js';
 import { estimateReadingTime, sanitizeArticleHtml, slugify, stripHtml } from '../utils/sanitize.js';
 
 const CATEGORY_MAP = {
@@ -133,7 +134,9 @@ export async function ingestFromNewsData({
   if (q) params.set('q', q);
   if (page) params.set('page', page);
 
-  const response = await fetch(`https://newsdata.io/api/1/latest?${params.toString()}`);
+  const response = await fetch(`https://newsdata.io/api/1/latest?${params.toString()}`, {
+    signal: AbortSignal.timeout(7000),
+  });
   if (response.status === 429) {
     const err = new ApiError(429, 'Upstream NewsData rate limit reached');
     err.isRateLimit = true;
@@ -146,9 +149,13 @@ export async function ingestFromNewsData({
   const data = await response.json();
   const rows = Array.isArray(data?.results) ? data.results.slice(0, Math.min(10, limit)) : [];
 
-  const defaultCat = await Category.findOne({ slug: 'india' }).select('_id');
-  const allCats = await Category.find({ isActive: true }).select('_id slug').lean();
+  let allCats = await Category.find({ isActive: true }).select('_id slug').lean();
+  if (allCats.length === 0) {
+    await ensureNewsroomBootstrap();
+    allCats = await Category.find({ isActive: true }).select('_id slug').lean();
+  }
   const catBySlug = Object.fromEntries(allCats.map((c) => [c.slug, c._id]));
+  const defaultCatId = catBySlug.india || allCats[0]?._id;
 
   const created = [];
   const skipped = [];
@@ -158,11 +165,8 @@ export async function ingestFromNewsData({
     const cleanTitle = decodeHtmlEntities(stripHtml(item.title || '')).slice(0, 220);
     if (!cleanTitle || cleanTitle.length < 4) continue;
 
-    const cleanImgUrl = decodeHtmlEntities(String(item.image_url || '').trim());
-    if (!cleanImgUrl || !cleanImgUrl.startsWith('http')) {
-      skipped.push(cleanTitle);
-      continue;
-    }
+    const rawImgUrl = decodeHtmlEntities(String(item.image_url || '').trim());
+    const hasHttpImg = Boolean(rawImgUrl && rawImgUrl.startsWith('http'));
 
     const baseSlug = slugify(cleanTitle) || `wire-${Date.now()}-${i}`;
     const dupeQuery = [{ slug: baseSlug }, { title: cleanTitle }];
@@ -183,8 +187,10 @@ export async function ingestFromNewsData({
       (category && CATEGORY_MAP[category.toLowerCase()]) ||
       (matchedCat && CATEGORY_MAP[matchedCat]) ||
       'india';
-    const categoryId = catBySlug[mappedSlug] || defaultCat?._id;
+    const categoryId = catBySlug[mappedSlug] || defaultCatId;
     if (!categoryId) continue;
+
+    const cleanImgUrl = hasHttpImg ? rawImgUrl : `/editorial/${mappedSlug}.svg`;
 
     const rawDesc = decodeHtmlEntities(stripHtml(item.description || cleanTitle)).slice(0, 750);
     const summary = rawDesc.length >= 10 ? rawDesc : `${cleanTitle}.`;
@@ -280,7 +286,7 @@ export async function ingestFromNewsData({
       isFeatured: autoPublish && (markFeatured || isTopItem),
       isBreaking: autoPublish && markBreaking && i === 0,
       isShort: true,
-      isVisualStory: isTopItem,
+      isVisualStory: isTopItem && hasHttpImg,
       views: 0,
       externalId: item.article_id ? String(item.article_id) : undefined,
       externalSource: {
@@ -346,21 +352,26 @@ async function demoteStaleBreaking() {
  * Fetches 1 rotating NewsData feed per minute (with nextPage pagination fallback)
  * so new stories stream continuously without burning daily API quota on every tick.
  */
-export async function syncNextRotatingFeed({ minIntervalMs = 55 * 1000 } = {}) {
+export async function syncNextRotatingFeed({ minIntervalMs = 55 * 1000, force = false } = {}) {
   if (!env.newsdataApiKey) return { skipped: true, reason: 'No NEWSDATA_API_KEY configured' };
   const now = Date.now();
   if (now < rateLimitedUntil) {
     return { skipped: true, reason: 'NewsData API rate-limit backoff active' };
   }
-  if (now - lastRotatingTickAt < minIntervalMs) {
+  const effectiveCooldown = force ? 5 * 1000 : minIntervalMs;
+  if (now - lastRotatingTickAt < effectiveCooldown) {
     return { skipped: true, reason: 'Polled within last minute' };
   }
   lastRotatingTickAt = now;
 
-  const staffUser =
+  let staffUser =
     (await User.findOne({ role: { $in: ['admin', 'editor'] } }).select('_id')) ||
     (await User.findOne().select('_id'));
-  if (!staffUser) return { skipped: true, reason: 'No user found to attribute wire imports' };
+  if (!staffUser) {
+    const { wireAuthorId } = await ensureNewsroomBootstrap();
+    if (!wireAuthorId) return { skipped: true, reason: 'Unable to initialize editorial desk author' };
+    staffUser = { _id: wireAuthorId };
+  }
 
   await demoteStaleBreaking();
 
@@ -426,10 +437,14 @@ export async function syncLiveNewsChannel({ force = false, minIntervalMs = 10 * 
   lastLiveSyncAt = now;
   await demoteStaleBreaking();
 
-  const staffUser =
+  let staffUser =
     (await User.findOne({ role: { $in: ['admin', 'editor'] } }).select('_id')) ||
     (await User.findOne().select('_id'));
-  if (!staffUser) return { skipped: true, reason: 'No user found to attribute wire imports' };
+  if (!staffUser) {
+    const { wireAuthorId } = await ensureNewsroomBootstrap();
+    if (!wireAuthorId) return { skipped: true, reason: 'Unable to initialize editorial desk author' };
+    staffUser = { _id: wireAuthorId };
+  }
 
   let totalImported = 0;
   for (const feed of ROTATING_FEEDS) {
