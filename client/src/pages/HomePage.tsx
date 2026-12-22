@@ -45,6 +45,7 @@ export function HomePage() {
   const queryClient = useQueryClient();
   const lang = i18n.language === 'hi' ? 'hi' : 'en';
   const [refreshingLive, setRefreshingLive] = useState(false);
+  const [refreshStatus, setRefreshStatus] = useState<string | null>(null);
   const [exploreTab, setExploreTab] = useState<(typeof EXPLORE_TABS)[number]['id']>('latest');
   const [selectedRegion, setSelectedRegion] = useState<string>(() => {
     return window.localStorage.getItem('rr_region') || 'Madhya Pradesh';
@@ -54,6 +55,7 @@ export function HomePage() {
     data: bundleData,
     isLoading: loadingBundle,
     isError: isBundleError,
+    error: bundleError,
     dataUpdatedAt,
     isFetching: fetchingLatest,
     refetch: refetchBundle,
@@ -119,26 +121,45 @@ export function HomePage() {
 
   const handleLiveRefresh = async () => {
     setRefreshingLive(true);
+    setRefreshStatus(null);
     try {
       const res = await apiFetch<{
         skipped?: boolean;
+        reason?: string;
         syncingInBackground?: boolean;
         importedCount?: number;
         totalImported?: number;
-      }>('/articles/refresh-live', { method: 'POST' });
+      }>('/articles/refresh-live', {
+        method: 'POST',
+        body: JSON.stringify({ force: true }),
+      });
 
       await Promise.all([
         refetchBundle(),
-        queryClient.invalidateQueries({ queryKey: ['articles', 'explore'] }),
+        queryClient.invalidateQueries({ queryKey: ['articles'] }),
+        queryClient.invalidateQueries({ queryKey: ['category'] }),
+        queryClient.invalidateQueries({ queryKey: ['shorts-feed'] }),
+        queryClient.invalidateQueries({ queryKey: ['news-map'] }),
       ]);
 
-      if (res?.syncingInBackground) {
+      if ((res?.importedCount ?? 0) > 0) {
+        setRefreshStatus(`Loaded ${res.importedCount} new live stories`);
+      } else if (res?.syncingInBackground) {
+        setRefreshStatus('Syncing latest dispatches...');
         setTimeout(() => {
           refetchBundle();
-          queryClient.invalidateQueries({ queryKey: ['articles', 'explore'] });
+          queryClient.invalidateQueries({ queryKey: ['articles'] });
+          setRefreshStatus(null);
         }, 3000);
+      } else if (res?.skipped && res?.reason) {
+        setRefreshStatus(res.reason);
+      } else {
+        setRefreshStatus('Live desk up to date');
       }
-    } catch {
+    } catch (err) {
+      setRefreshStatus(
+        err instanceof Error ? err.message : 'Unable to refresh live news right now'
+      );
       await refetchBundle();
     } finally {
       setRefreshingLive(false);
@@ -202,6 +223,10 @@ export function HomePage() {
   }
 
   if (isBundleError && !bundleData) {
+    const errorMsg =
+      bundleError instanceof Error && bundleError.message
+        ? bundleError.message
+        : 'The newsroom API is temporarily unreachable. Please retry in a moment.';
     return (
       <section className="max-w-4xl mx-auto px-4 py-16 text-center">
         <div className="border border-[var(--rr-border)] bg-[var(--rr-surface)] p-8">
@@ -211,9 +236,7 @@ export function HomePage() {
           <h1 className="font-serif text-2xl font-bold mb-2">
             Unable to load the latest front-page edition
           </h1>
-          <p className="text-sm text-[var(--rr-text-muted)] mb-6">
-            The newsroom API is temporarily unreachable. Please retry in a moment.
-          </p>
+          <p className="text-sm text-[var(--rr-text-muted)] mb-6">{errorMsg}</p>
           <button
             type="button"
             onClick={() => {
@@ -292,6 +315,16 @@ export function HomePage() {
           </button>
         </div>
 
+        {refreshStatus && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-[11px] text-[var(--rr-text-muted)] bg-[var(--rr-surface-muted)] border border-[var(--rr-border)] px-3 py-1.5"
+          >
+            {refreshStatus}
+          </p>
+        )}
+
         {trendingTopics.length > 0 && (
           <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[var(--rr-border)] text-xs">
             <span className="font-brand uppercase tracking-wider text-[10.5px] font-bold text-[#1970D8] shrink-0">
@@ -311,6 +344,34 @@ export function HomePage() {
       </div>
 
       {/* B. Broadsheet Front-Page Lead (Left 2 Photo Stories | Center Hero | Right Text Column) */}
+      {!leadStory && (
+        <section className="max-w-4xl mx-auto px-4 py-12 border-b border-[var(--rr-border)] text-center">
+          <div className="border border-[var(--rr-border)] bg-[var(--rr-surface)] p-8">
+            <p className="text-xs font-brand uppercase tracking-[0.18em] text-[#1970D8] font-semibold mb-2">
+              {lang === 'hi' ? 'न्यूज़रूम संस्करण' : 'Newsroom Edition'}
+            </p>
+            <h1 className="font-serif text-2xl font-bold mb-2">
+              {lang === 'hi'
+                ? 'अभी कोई प्रकाशित समाचार उपलब्ध नहीं है'
+                : 'No published dispatches in this edition yet'}
+            </h1>
+            <p className="text-sm text-[var(--rr-text-muted)] mb-6">
+              {lang === 'hi'
+                ? 'ताज़ा समाचार लाने के लिए लाइव वायर सिंक करें।'
+                : 'Sync the live news wire to pull the latest verified stories into this edition.'}
+            </p>
+            <button
+              type="button"
+              disabled={refreshingLive}
+              onClick={handleLiveRefresh}
+              className="px-5 py-2.5 bg-crimson text-white text-xs font-brand uppercase tracking-wider font-semibold disabled:opacity-60"
+            >
+              {refreshingLive ? 'Syncing Live Wire...' : 'Sync Live Stories'}
+            </button>
+          </div>
+        </section>
+      )}
+
       {leadStory && (
         <section className="max-w-7xl mx-auto px-4 pt-6 sm:pt-8 pb-10 border-b border-[var(--rr-border)]">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
