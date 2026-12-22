@@ -88,3 +88,15 @@ npm run check:deploy
 - [ ] `GET /api/health` reports `database: "connected"` and `newsdataConfigured: true`.
 - [ ] Unauthenticated requests to `/api/admin/*` return `401`; `reader` role returns `403`.
 - [ ] `/sitemap.xml` and `/robots.txt` resolve on the live domain.
+
+---
+
+## 5. Troubleshooting Live Feed & Atlas Auth on Vercel
+
+- **`/api/health` returns `bad auth : authentication failed`**:
+  1. Open **MongoDB Atlas → Database Access** and confirm the database username & password match `MONGODB_URI`.
+  2. If the password contains special characters (`@`, `:`, `#`, `/`, `?`, `%`, `&`), URL-encode them (e.g., `@` → `%40`, `#` → `%23`) in `MONGODB_URI`.
+  3. Paste only the raw `mongodb+srv://...` connection string (not `MONGODB_URI=...` or quotes), then redeploy the `server` Vercel project.
+- **Interface loads, `GET /api/health` shows `newsdataConfigured: false`, or Refresh Feed skips**:
+  1. Add `NEWSDATA_API_KEY` in the **server** Vercel project's Environment Variables and redeploy.
+  2. Once `MONGODB_URI` and `NEWSDATA_API_KEY` are both set, the backend automatically bootstraps categories and fetches live stories on first load and on every **Refresh Feed** / **Sync Live** click.

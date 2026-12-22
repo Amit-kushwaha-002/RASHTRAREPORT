@@ -10,6 +10,7 @@ import { Like } from '../src/models/Like.js';
 import { NewsletterSubscriber } from '../src/models/NewsletterSubscriber.js';
 import { User } from '../src/models/User.js';
 import { runScheduledPublications } from '../src/jobs/publishScheduler.js';
+import { ensureNewsroomBootstrap } from '../src/services/bootstrapService.js';
 
 const TEST_URI = 'mongodb://127.0.0.1:27017/rashtrareport_test';
 
@@ -238,5 +239,16 @@ describe('RASHTRAREPORT API Integration Suite', () => {
     expect(healthRes.body.success).toBe(true);
     expect(healthRes.body.dbState).toBe('connected');
     expect(healthRes.body.errorType).toBeNull();
+  });
+
+  it('bootstraps editorial defaults idempotently and handles POST /api/articles/refresh-live', async () => {
+    const boot = await ensureNewsroomBootstrap();
+    expect(boot.wireAuthorId).toBeTruthy();
+
+    const refreshRes = await request(app)
+      .post('/api/articles/refresh-live')
+      .send({ force: true });
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.success).toBe(true);
   });
 });
